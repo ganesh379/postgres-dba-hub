@@ -22,15 +22,15 @@ jobs:
         run: |
           if [ -n "$SA" ]; then echo "can_deploy=true" >> "$GITHUB_OUTPUT"
           else echo "::warning::FIREBASE_SERVICE_ACCOUNT secret not set; deploy will be skipped."; fi
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with:
-          node-version: 22
+          node-version: 24
           cache: npm
       - run: npm ci
       - name: Typecheck and build
         run: npx tsc --noEmit && npm run build
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v5
         with:
           name: dist
           path: dist
@@ -41,8 +41,8 @@ jobs:
     if: ${{ needs.build.outputs.can_deploy == 'true' }}
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v5
         with:
           name: dist
           path: dist
