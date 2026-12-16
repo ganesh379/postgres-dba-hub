@@ -12,7 +12,16 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
+    outputs:
+      can_deploy: ${{ steps.check.outputs.can_deploy }}
     steps:
+      - id: check
+        name: Check for deploy credentials
+        env:
+          SA: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: |
+          if [ -n "$SA" ]; then echo "can_deploy=true" >> "$GITHUB_OUTPUT"
+          else echo "::warning::FIREBASE_SERVICE_ACCOUNT secret not set; deploy will be skipped."; fi
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
@@ -28,8 +37,8 @@ jobs:
 
   deploy:
     needs: build
-    # Skips cleanly until the repository variable FIREBASE_PROJECT_ID is set.
-    if: ${{ vars.FIREBASE_PROJECT_ID != '' }}
+    # Skips cleanly until the FIREBASE_SERVICE_ACCOUNT secret is added.
+    if: ${{ needs.build.outputs.can_deploy == 'true' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -41,5 +50,5 @@ jobs:
         with:
           repoToken: ${{ secrets.GITHUB_TOKEN }}
           firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
-          projectId: ${{ vars.FIREBASE_PROJECT_ID }}
+          projectId: ${{ vars.FIREBASE_PROJECT_ID || 'postgrespilot' }}
           channelId: live

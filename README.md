@@ -18,8 +18,8 @@ Terminal output is simulated for teaching. PostgreSQL 19 syntax and defaults sho
 
 `.github/workflows/firebase-hosting.yml` builds and deploys `dist/` to Firebase Hosting on every push to `main` (or manually via *Run workflow*). It needs, in the GitHub repo settings → *Secrets and variables → Actions*:
 
-- **Variable** `FIREBASE_PROJECT_ID` — your Firebase project ID (the deploy job is skipped until this is set).
-- **Secret** `FIREBASE_SERVICE_ACCOUNT` — JSON key of a service account with the *Firebase Hosting Admin* and *API Keys Viewer* roles.
+- **Variable** `FIREBASE_PROJECT_ID` — optional; defaults to `postgrespilot`.
+- **Secret** `FIREBASE_SERVICE_ACCOUNT` (deploy job is skipped until this is set) — JSON key of a service account with the *Firebase Hosting Admin* and *API Keys Viewer* roles.
 
 Manual deploy from a machine with the Firebase CLI: `npm run build && npx firebase-tools deploy --only hosting --project <project-id>`.
 
