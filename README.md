@@ -22,3 +22,7 @@ Terminal output is simulated for teaching. PostgreSQL 19 syntax and defaults sho
 - **Secret** `FIREBASE_SERVICE_ACCOUNT` — JSON key of a service account with the *Firebase Hosting Admin* and *API Keys Viewer* roles.
 
 Manual deploy from a machine with the Firebase CLI: `npm run build && npx firebase-tools deploy --only hosting --project <project-id>`.
+
+### Custom domain
+
+Production is served at **https://postgrespilot.tech** (connected in Firebase console → Hosting → *Add custom domain*; `www` redirects to the apex). DNS records live at the domain registrar.
