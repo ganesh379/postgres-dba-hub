@@ -1,0 +1,170 @@
+import { BookOpen, CircleCheck, RotateCcw, Search, X } from 'lucide-react';
+import { useMemo, useState } from 'react';
+import type { DbaModule } from '../../types/curriculum';
+import { PART_META } from '../../data/curriculumIndex';
+
+interface CurriculumSidebarProps {
+  modules: DbaModule[];
+  activeModuleId: string;
+  activeStep: number;
+  visited: Record<string, number[]>;
+  onSelect: (moduleId: string, stepIndex: number) => void;
+  onResetProgress: () => void;
+  onClose?: () => void;
+}
+
+interface Match {
+  module: DbaModule;
+  stepIdx: number[];
+}
+
+function includes(hay: string, needle: string) {
+  return hay.toLowerCase().includes(needle);
+}
+
+export function CurriculumSidebar({ modules, activeModuleId, activeStep, visited, onSelect, onResetProgress, onClose }: CurriculumSidebarProps) {
+  const [query, setQuery] = useState('');
+  const q = query.trim().toLowerCase();
+
+  const matches: Match[] = useMemo(() => {
+    if (!q) return modules.map((m) => ({ module: m, stepIdx: [] }));
+    const out: Match[] = [];
+    for (const m of modules) {
+      const moduleHit =
+        includes(m.title, q) || includes(m.subtitle, q) || includes(m.docsReference, q) || m.pg19Highlights.some((h) => includes(h, q));
+      const stepIdx = m.steps
+        .map((s, i) => (includes(s.title, q) || includes(s.summary, q) || includes(s.cliCommand.code, q) || s.dbaNotes.keyParameters.some((p) => includes(p.name, q)) ? i : -1))
+        .filter((i) => i >= 0);
+      if (moduleHit || stepIdx.length) out.push({ module: m, stepIdx });
+    }
+    return out;
+  }, [modules, q]);
+
+  const totalSteps = modules.reduce((n, m) => n + m.steps.length, 0);
+  const seenSteps = modules.reduce((n, m) => n + (visited[m.id]?.length ?? 0), 0);
+  const pct = Math.round((seenSteps / totalSteps) * 100);
+
+  const parts = (['core-pg19', 'ecosystem'] as const).map((part) => ({ part, items: matches.filter((x) => x.module.part === part) }));
+
+  return (
+    <div className="flex h-full min-h-0 flex-col">
+      <div className="space-y-3 border-b border-slate-200 p-3 dark:border-slate-800">
+        <div className="flex items-center gap-2">
+          <BookOpen className="h-4 w-4 text-cyan-600 dark:text-cyan-400" aria-hidden />
+          <h2 className="flex-1 text-sm font-bold text-slate-900 dark:text-white">Curriculum</h2>
+          {onClose && (
+            <button type="button" onClick={onClose} className="inline-flex h-11 w-11 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800" aria-label="Close curriculum">
+              <X className="h-5 w-5" />
+            </button>
+          )}
+        </div>
+        <div>
+          <div className="mb-1 flex justify-between text-[11px] text-slate-500 dark:text-slate-400">
+            <span>
+              {seenSteps} / {totalSteps} steps explored
+            </span>
+            <span className="font-semibold text-emerald-600 dark:text-emerald-400">{pct}%</span>
+          </div>
+          <div className="h-1.5 overflow-hidden rounded-full bg-slate-200 dark:bg-slate-800">
+            <div className="h-full rounded-full bg-gradient-to-r from-cyan-500 to-emerald-500 transition-[width] duration-500" style={{ width: `${pct}%` }} />
+          </div>
+        </div>
+        <label className="relative block">
+          <span className="sr-only">Search modules, steps, commands and parameters</span>
+          <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" aria-hidden />
+          <input
+            type="search"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Search: REPACK, io_max_workers, Patroni…"
+            className="h-11 w-full rounded-lg border border-slate-300 bg-white pl-8 pr-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-cyan-500 focus:outline-none focus:ring-2 focus:ring-cyan-500/30 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+          />
+        </label>
+      </div>
+
+      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-2">
+        {matches.length === 0 && <p className="p-4 text-center text-sm text-slate-500">No modules match “{query}”.</p>}
+        {parts.map(({ part, items }) =>
+          items.length ? (
+            <section key={part} className="mb-3">
+              <h3 className="px-2 pb-1 pt-2 text-[10px] font-bold uppercase tracking-widest text-slate-500">{PART_META[part].label}</h3>
+              <ul className="space-y-1">
+                {items.map(({ module: m, stepIdx }) => {
+                  const active = m.id === activeModuleId;
+                  const seen = visited[m.id]?.length ?? 0;
+                  const done = seen >= m.steps.length;
+                  const showSteps = q ? stepIdx : active ? m.steps.map((_, i) => i) : [];
+                  return (
+                    <li key={m.id}>
+                      <button
+                        type="button"
+                        onClick={() => onSelect(m.id, q && stepIdx.length ? stepIdx[0]! : active ? activeStep : 0)}
+                        className={`flex min-h-[44px] w-full items-start gap-2 rounded-lg px-2 py-2 text-left transition-colors ${
+                          active ? 'bg-cyan-500/10 ring-1 ring-cyan-500/40' : 'hover:bg-slate-100 dark:hover:bg-slate-800/70'
+                        }`}
+                      >
+                        <span
+                          className={`mt-0.5 inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md font-mono text-[11px] font-bold ${
+                            done ? 'bg-emerald-500 text-emerald-950' : active ? 'bg-cyan-500 text-cyan-950' : 'bg-slate-200 text-slate-700 dark:bg-slate-800 dark:text-slate-300'
+                          }`}
+                        >
+                          {done ? <CircleCheck className="h-4 w-4" aria-label="completed" /> : String(m.number).padStart(2, '0')}
+                        </span>
+                        <span className="min-w-0 flex-1">
+                          <span className={`block text-[13px] font-semibold leading-snug ${active ? 'text-cyan-800 dark:text-cyan-200' : 'text-slate-800 dark:text-slate-200'}`}>{m.title}</span>
+                          <span className="mt-1 flex items-center gap-2">
+                            <span className="h-1 flex-1 overflow-hidden rounded-full bg-slate-200 dark:bg-slate-800">
+                              <span className="block h-full rounded-full bg-emerald-500" style={{ width: `${(seen / m.steps.length) * 100}%` }} />
+                            </span>
+                            <span className="font-mono text-[10px] text-slate-500">
+                              {seen}/{m.steps.length}
+                            </span>
+                          </span>
+                        </span>
+                      </button>
+                      {showSteps.length > 0 && (
+                        <ol className="mb-1 ml-9 mt-1 space-y-0.5 border-l border-slate-200 pl-2 dark:border-slate-800">
+                          {showSteps.map((i) => {
+                            const s = m.steps[i]!;
+                            const current = active && i === activeStep;
+                            return (
+                              <li key={i}>
+                                <button
+                                  type="button"
+                                  onClick={() => onSelect(m.id, i)}
+                                  className={`flex min-h-[40px] w-full items-center gap-2 rounded-md px-2 py-1 text-left text-[12px] leading-snug ${
+                                    current ? 'bg-cyan-500/15 font-semibold text-cyan-800 dark:text-cyan-200' : 'text-slate-600 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800/70'
+                                  }`}
+                                >
+                                  <span className="font-mono text-[10px] text-slate-400">{s.stepNumber}</span>
+                                  <span className="min-w-0 flex-1">{s.title}</span>
+                                  {s.isPg19New && <span className="h-2 w-2 shrink-0 rounded-full bg-emerald-500" title="PG 19 NEW" />}
+                                  {visited[m.id]?.includes(i) && !current && <CircleCheck className="h-3 w-3 shrink-0 text-emerald-500" aria-label="visited" />}
+                                </button>
+                              </li>
+                            );
+                          })}
+                        </ol>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+            </section>
+          ) : null,
+        )}
+      </div>
+      <div className="border-t border-slate-200 p-2 dark:border-slate-800">
+        <button
+          type="button"
+          onClick={() => {
+            if (window.confirm('Reset all module progress?')) onResetProgress();
+          }}
+          className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-lg text-xs font-semibold text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800"
+        >
+          <RotateCcw className="h-3.5 w-3.5" aria-hidden /> Reset progress
+        </button>
+      </div>
+    </div>
+  );
+}
