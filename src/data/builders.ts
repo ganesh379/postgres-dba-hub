@@ -121,6 +121,8 @@ export function diagram(input: {
       y1: a.y,
       x2: b.x,
       y2: b.y,
+      from: p.from,
+      to: p.to,
       delay: p.delay,
       duration: p.duration,
       isPg19: p.isPg19,

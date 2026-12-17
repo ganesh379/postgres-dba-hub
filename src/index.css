@@ -43,9 +43,8 @@ svg [role='button']:focus-visible {
   outline: none;
 }
 
-svg [role='button']:focus-visible > path,
-svg [role='button']:focus-visible > rect {
-  stroke: #22d3ee;
+svg [role='button']:focus-visible .node-focus-ring {
+  opacity: 1;
 }
 
 * {

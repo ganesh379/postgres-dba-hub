@@ -27,11 +27,13 @@ export function DbaNotesPanel({ notes }: { notes: DbaNotes }) {
             <li key={p.name} className="py-2 first:pt-0 last:pb-0">
               <p className="break-all font-mono text-[12.5px] font-semibold text-slate-900 dark:text-slate-100">{p.name}</p>
               <div className="mt-1 flex flex-wrap gap-1.5 text-[11px]">
-                <span className="rounded-md bg-slate-100 px-1.5 py-0.5 text-slate-600 dark:bg-slate-800 dark:text-slate-400">
-                  default <span className="font-mono font-semibold text-slate-800 dark:text-slate-200">{p.defaultVal}</span>
+                <span className="inline-flex items-center gap-1 rounded-md bg-slate-100 px-1.5 py-0.5 text-slate-600 dark:bg-slate-800 dark:text-slate-400">
+                  <span>default:</span>
+                  <span className="font-mono font-semibold text-slate-800 dark:text-slate-200">{p.defaultVal}</span>
                 </span>
-                <span className="rounded-md bg-emerald-500/10 px-1.5 py-0.5 text-emerald-700 dark:text-emerald-400">
-                  recommended <span className="font-mono font-semibold">{p.recommendedVal}</span>
+                <span className="inline-flex items-center gap-1 rounded-md bg-emerald-500/10 px-1.5 py-0.5 text-emerald-700 dark:text-emerald-400">
+                  <span>recommended:</span>
+                  <span className="font-mono font-semibold">{p.recommendedVal}</span>
                 </span>
               </div>
               <p className="mt-1 text-[12.5px] leading-relaxed text-slate-600 dark:text-slate-400">{p.description}</p>

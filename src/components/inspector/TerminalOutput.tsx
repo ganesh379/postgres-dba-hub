@@ -1,4 +1,5 @@
-import { Fragment, useMemo } from 'react';
+import { WrapText } from 'lucide-react';
+import { Fragment, useMemo, useState } from 'react';
 
 type LineKind = 'prompt' | 'error' | 'warning' | 'notice' | 'rule' | 'footer' | 'header' | 'plain' | 'comment';
 
@@ -40,19 +41,39 @@ const KIND_CLASS: Record<LineKind, string> = {
 };
 
 export function TerminalOutput({ output, title }: { output: string; title: string }) {
+  const [wrap, setWrap] = useState(false);
   const lines = useMemo(() => parse(output), [output]);
   return (
     <section className="overflow-hidden rounded-xl border border-slate-800 bg-[#05080f] shadow-inner">
-      <header className="flex items-center gap-2 border-b border-slate-800 bg-[#0b1120] px-3 py-2">
+      <header className="flex items-center gap-2 border-b border-slate-800 bg-[#0b1120] px-3 py-1.5">
         <span className="flex gap-1.5" aria-hidden>
           <span className="h-2.5 w-2.5 rounded-full bg-rose-500/80" />
           <span className="h-2.5 w-2.5 rounded-full bg-amber-400/80" />
           <span className="h-2.5 w-2.5 rounded-full bg-emerald-500/80" />
         </span>
         <p className="min-w-0 flex-1 truncate text-center font-mono text-[11px] text-slate-400">{title}</p>
+        <button
+          type="button"
+          onClick={() => setWrap((w) => !w)}
+          aria-pressed={wrap}
+          className={`inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider transition-colors ${
+            wrap ? 'bg-cyan-500/20 text-cyan-300' : 'text-slate-400 hover:bg-slate-800 hover:text-slate-200'
+          }`}
+          aria-label={wrap ? 'Disable terminal line wrap' : 'Wrap terminal lines'}
+          title={wrap ? 'Disable line wrap (better for tables)' : 'Wrap long log lines'}
+        >
+          <WrapText className="h-3 w-3" aria-hidden />
+          <span className="hidden sm:inline">Wrap</span>
+        </button>
         <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-500">simulated</span>
       </header>
-      <pre data-no-swipe className="max-h-[420px] max-w-full overflow-auto px-3 py-3 font-mono text-[11.5px] leading-[1.55] md:text-[12px]" aria-label="Simulated terminal output">
+      <pre
+        data-no-swipe
+        className={`max-h-[420px] max-w-full overflow-y-auto px-3 py-3 font-mono text-[11.5px] leading-[1.55] md:text-[12px] ${
+          wrap ? 'whitespace-pre-wrap break-words overflow-x-hidden' : 'overflow-x-auto'
+        }`}
+        aria-label="Simulated terminal output"
+      >
         {lines.map((l, i) => (
           <Fragment key={i}>
             {l.kind === 'prompt' ? (

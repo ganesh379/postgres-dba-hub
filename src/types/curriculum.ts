@@ -76,6 +76,9 @@ export interface AnimatedPacket {
   y1: number;
   x2: number;
   y2: number;
+  /** Optional source/target node IDs for border-clipped curved paths and neighbor highlighting. */
+  from?: string;
+  to?: string;
   /** Seconds before the first flight. */
   delay: number;
   /** Seconds per flight. */

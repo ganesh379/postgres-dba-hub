@@ -1,4 +1,5 @@
-import { BookOpen, CircleCheck, RotateCcw, Search, X } from 'lucide-react';
+import { AnimatePresence, motion } from 'framer-motion';
+import { BookOpen, CircleCheck, RotateCcw, Search, Sparkles, X } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import type { DbaModule } from '../../types/curriculum';
 import { PART_META } from '../../data/curriculumIndex';
@@ -24,21 +25,32 @@ function includes(hay: string, needle: string) {
 
 export function CurriculumSidebar({ modules, activeModuleId, activeStep, visited, onSelect, onResetProgress, onClose }: CurriculumSidebarProps) {
   const [query, setQuery] = useState('');
+  const [pg19Only, setPg19Only] = useState(false);
   const q = query.trim().toLowerCase();
 
   const matches: Match[] = useMemo(() => {
-    if (!q) return modules.map((m) => ({ module: m, stepIdx: [] }));
     const out: Match[] = [];
     for (const m of modules) {
+      if (!q && !pg19Only) {
+        out.push({ module: m, stepIdx: [] });
+        continue;
+      }
       const moduleHit =
-        includes(m.title, q) || includes(m.subtitle, q) || includes(m.docsReference, q) || m.pg19Highlights.some((h) => includes(h, q));
+        !pg19Only &&
+        (includes(m.title, q) || includes(m.subtitle, q) || includes(m.docsReference, q) || m.pg19Highlights.some((h) => includes(h, q)));
       const stepIdx = m.steps
-        .map((s, i) => (includes(s.title, q) || includes(s.summary, q) || includes(s.cliCommand.code, q) || s.dbaNotes.keyParameters.some((p) => includes(p.name, q)) ? i : -1))
+        .map((s, i) => {
+          if (pg19Only && !s.isPg19New) return -1;
+          if (!q) return i;
+          return includes(s.title, q) || includes(s.summary, q) || includes(s.cliCommand.code, q) || s.dbaNotes.keyParameters.some((p) => includes(p.name, q))
+            ? i
+            : -1;
+        })
         .filter((i) => i >= 0);
       if (moduleHit || stepIdx.length) out.push({ module: m, stepIdx });
     }
     return out;
-  }, [modules, q]);
+  }, [modules, q, pg19Only]);
 
   const totalSteps = modules.reduce((n, m) => n + m.steps.length, 0);
   const seenSteps = modules.reduce((n, m) => n + (visited[m.id]?.length ?? 0), 0);
@@ -48,7 +60,7 @@ export function CurriculumSidebar({ modules, activeModuleId, activeStep, visited
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <div className="space-y-3 border-b border-slate-200 p-3 dark:border-slate-800">
+      <div className="space-y-2.5 border-b border-slate-200 p-3 dark:border-slate-800">
         <div className="flex items-center gap-2">
           <BookOpen className="h-4 w-4 text-cyan-600 dark:text-cyan-400" aria-hidden />
           <h2 className="flex-1 text-sm font-bold text-slate-900 dark:text-white">Curriculum</h2>
@@ -69,17 +81,46 @@ export function CurriculumSidebar({ modules, activeModuleId, activeStep, visited
             <div className="h-full rounded-full bg-gradient-to-r from-cyan-500 to-emerald-500 transition-[width] duration-500" style={{ width: `${pct}%` }} />
           </div>
         </div>
-        <label className="relative block">
+        <label htmlFor="curriculum-search" className="relative block">
           <span className="sr-only">Search modules, steps, commands and parameters</span>
           <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" aria-hidden />
           <input
+            id="curriculum-search"
+            name="curriculum-search"
             type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search: REPACK, io_max_workers, Patroni…"
-            className="h-11 w-full rounded-lg border border-slate-300 bg-white pl-8 pr-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-cyan-500 focus:outline-none focus:ring-2 focus:ring-cyan-500/30 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+            placeholder="REPACK, io_max_workers…"
+            className="h-10 w-full rounded-lg border border-slate-300 bg-white pl-8 pr-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-cyan-500 focus:outline-none focus:ring-2 focus:ring-cyan-500/30 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
           />
         </label>
+        <div className="flex items-center justify-between gap-2">
+          <button
+            type="button"
+            onClick={() => setPg19Only((v) => !v)}
+            aria-pressed={pg19Only}
+            className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-semibold transition-colors ${
+              pg19Only
+                ? 'border-emerald-400 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                : 'border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-400 dark:hover:bg-slate-800'
+            }`}
+          >
+            <Sparkles className="h-3 w-3" aria-hidden />
+            PG 19 New only
+          </button>
+          {(q || pg19Only) && (
+            <button
+              type="button"
+              onClick={() => {
+                setQuery('');
+                setPg19Only(false);
+              }}
+              className="text-[11px] font-medium text-cyan-600 hover:underline dark:text-cyan-400"
+            >
+              Clear
+            </button>
+          )}
+        </div>
       </div>
 
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-2">
@@ -93,12 +134,12 @@ export function CurriculumSidebar({ modules, activeModuleId, activeStep, visited
                   const active = m.id === activeModuleId;
                   const seen = visited[m.id]?.length ?? 0;
                   const done = seen >= m.steps.length;
-                  const showSteps = q ? stepIdx : active ? m.steps.map((_, i) => i) : [];
+                  const showSteps = q || pg19Only ? stepIdx : active ? m.steps.map((_, i) => i) : [];
                   return (
                     <li key={m.id}>
                       <button
                         type="button"
-                        onClick={() => onSelect(m.id, q && stepIdx.length ? stepIdx[0]! : active ? activeStep : 0)}
+                        onClick={() => onSelect(m.id, (q || pg19Only) && stepIdx.length ? stepIdx[0]! : active ? activeStep : 0)}
                         className={`flex min-h-[44px] w-full items-start gap-2 rounded-lg px-2 py-2 text-left transition-colors ${
                           active ? 'bg-cyan-500/10 ring-1 ring-cyan-500/40' : 'hover:bg-slate-100 dark:hover:bg-slate-800/70'
                         }`}
@@ -114,7 +155,7 @@ export function CurriculumSidebar({ modules, activeModuleId, activeStep, visited
                           <span className={`block text-[13px] font-semibold leading-snug ${active ? 'text-cyan-800 dark:text-cyan-200' : 'text-slate-800 dark:text-slate-200'}`}>{m.title}</span>
                           <span className="mt-1 flex items-center gap-2">
                             <span className="h-1 flex-1 overflow-hidden rounded-full bg-slate-200 dark:bg-slate-800">
-                              <span className="block h-full rounded-full bg-emerald-500" style={{ width: `${(seen / m.steps.length) * 100}%` }} />
+                              <span className="block h-full rounded-full bg-emerald-500 transition-[width] duration-300" style={{ width: `${(seen / m.steps.length) * 100}%` }} />
                             </span>
                             <span className="font-mono text-[10px] text-slate-500">
                               {seen}/{m.steps.length}
@@ -122,30 +163,38 @@ export function CurriculumSidebar({ modules, activeModuleId, activeStep, visited
                           </span>
                         </span>
                       </button>
-                      {showSteps.length > 0 && (
-                        <ol className="mb-1 ml-9 mt-1 space-y-0.5 border-l border-slate-200 pl-2 dark:border-slate-800">
-                          {showSteps.map((i) => {
-                            const s = m.steps[i]!;
-                            const current = active && i === activeStep;
-                            return (
-                              <li key={i}>
-                                <button
-                                  type="button"
-                                  onClick={() => onSelect(m.id, i)}
-                                  className={`flex min-h-[40px] w-full items-center gap-2 rounded-md px-2 py-1 text-left text-[12px] leading-snug ${
-                                    current ? 'bg-cyan-500/15 font-semibold text-cyan-800 dark:text-cyan-200' : 'text-slate-600 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800/70'
-                                  }`}
-                                >
-                                  <span className="font-mono text-[10px] text-slate-400">{s.stepNumber}</span>
-                                  <span className="min-w-0 flex-1">{s.title}</span>
-                                  {s.isPg19New && <span className="h-2 w-2 shrink-0 rounded-full bg-emerald-500" title="PG 19 NEW" />}
-                                  {visited[m.id]?.includes(i) && !current && <CircleCheck className="h-3 w-3 shrink-0 text-emerald-500" aria-label="visited" />}
-                                </button>
-                              </li>
-                            );
-                          })}
-                        </ol>
-                      )}
+                      <AnimatePresence initial={false}>
+                        {showSteps.length > 0 && (
+                          <motion.ol
+                            initial={{ opacity: 0, height: 0 }}
+                            animate={{ opacity: 1, height: 'auto' }}
+                            exit={{ opacity: 0, height: 0 }}
+                            transition={{ duration: 0.2, ease: 'easeOut' }}
+                            className="mb-1 ml-9 mt-1 space-y-0.5 overflow-hidden border-l border-slate-200 pl-2 dark:border-slate-800"
+                          >
+                            {showSteps.map((i) => {
+                              const s = m.steps[i]!;
+                              const current = active && i === activeStep;
+                              return (
+                                <li key={i}>
+                                  <button
+                                    type="button"
+                                    onClick={() => onSelect(m.id, i)}
+                                    className={`flex min-h-[40px] w-full items-center gap-2 rounded-md px-2 py-1 text-left text-[12px] leading-snug ${
+                                      current ? 'bg-cyan-500/15 font-semibold text-cyan-800 dark:text-cyan-200' : 'text-slate-600 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800/70'
+                                    }`}
+                                  >
+                                    <span className="font-mono text-[10px] text-slate-400">{s.stepNumber}</span>
+                                    <span className="min-w-0 flex-1">{s.title}</span>
+                                    {s.isPg19New && <span className="h-2 w-2 shrink-0 rounded-full bg-emerald-500" title="PG 19 NEW" />}
+                                    {visited[m.id]?.includes(i) && !current && <CircleCheck className="h-3 w-3 shrink-0 text-emerald-500" aria-label="visited" />}
+                                  </button>
+                                </li>
+                              );
+                            })}
+                          </motion.ol>
+                        )}
+                      </AnimatePresence>
                     </li>
                   );
                 })}
