@@ -1,6 +1,7 @@
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   BookMarked,
+  Check,
   CircleCheck,
   Database,
   Download,
@@ -13,12 +14,15 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   Printer,
+  Share2,
+  Sliders,
   Sun,
   X,
 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { PointerEvent as ReactPointerEvent } from 'react';
 import { curriculum, findModuleBySlug, PART_META } from '../../data/curriculumIndex';
+import { EXTRA_FLOWS } from '../../data/extraFlows';
 import { useMediaQuery } from '../../hooks/useMediaQuery';
 import { useProgress } from '../../hooks/useProgress';
 import { useStepController } from '../../hooks/useStepController';
@@ -27,7 +31,9 @@ import { downloadFullWorkbook, downloadModuleCommands, downloadModuleMarkdown, d
 import type { DbaModule } from '../../types/curriculum';
 import { Pg19Badge } from '../common/Pg19Badge';
 import { StepInspector } from '../inspector/StepInspector';
+import type { FocusLevel } from '../inspector/StepInspector';
 import { AnimatedSvgStage } from '../visualizer/AnimatedSvgStage';
+import type { StageViewMode } from '../visualizer/AnimatedSvgStage';
 import { CurriculumSidebar } from './CurriculumSidebar';
 import { DesktopStageControls, MobileBottomNav } from './StepNavControls';
 
@@ -36,6 +42,53 @@ const SPLIT_STORAGE_KEY = 'pg19-dba-academy:split-pct';
 interface NavTarget {
   moduleId: string;
   entryStep: number;
+  stageView: StageViewMode;
+  inspectorTab: FocusLevel;
+}
+
+function normalizeStageView(raw: string | null, moduleId: string): StageViewMode {
+  if (!raw || raw === 'diagram') return 'diagram';
+  if (raw === 'flowchart' || raw === 'process') return 'process';
+  if (raw === 'overview' || raw === 'lifecycle') return 'lifecycle';
+  if (raw.startsWith('extra:')) {
+    const id = raw.slice('extra:'.length);
+    if ((EXTRA_FLOWS[moduleId] ?? []).some((f) => f.id === id)) return `extra:${id}`;
+  }
+  return 'diagram';
+}
+
+function serializeStageView(view: StageViewMode): string | null {
+  if (view === 'diagram') return null;
+  if (view === 'process') return 'flowchart';
+  if (view === 'lifecycle') return 'overview';
+  return view;
+}
+
+function normalizeInspectorTab(raw: string | null): FocusLevel {
+  if (!raw || raw === 'all') return 'all';
+  if (raw === 'runbook') return 'runbook';
+  if (raw === 'calculator') return 'calculator';
+  if (raw === 'junior') return 'junior';
+  if (raw === 'commands' || raw === 'hands-on') return 'hands-on';
+  if (raw === 'tips' || raw === 'advanced') return 'advanced';
+  return 'all';
+}
+
+function serializeInspectorTab(tab: FocusLevel): string | null {
+  if (tab === 'all') return null;
+  if (tab === 'hands-on') return 'commands';
+  if (tab === 'advanced') return 'tips';
+  return tab;
+}
+
+function buildHash(slug: string, step: number, view: StageViewMode, tab: FocusLevel): string {
+  const params = new URLSearchParams();
+  const v = serializeStageView(view);
+  const t = serializeInspectorTab(tab);
+  if (v) params.set('view', v);
+  if (t) params.set('tab', t);
+  const qs = params.toString();
+  return `#/${slug}/${step + 1}${qs ? `?${qs}` : ''}`;
 }
 
 function loadInitialSplit(): number {
@@ -49,13 +102,21 @@ function loadInitialSplit(): number {
 }
 
 function parseHash(hash: string): { target: NavTarget } | { unknownSlug: string } | null {
-  const m = /^#\/([\w-]+)(?:\/(\d+))?/.exec(hash);
+  const m = /^#\/([\w-]+)(?:\/(\d+))?(?:\?(.*))?$/.exec(hash);
   if (!m) return null;
   const slug = m[1]!;
   const mod = findModuleBySlug(slug);
   if (!mod) return { unknownSlug: slug };
   const step = Math.min(Math.max(Number(m[2] ?? '1') - 1, 0), mod.steps.length - 1);
-  return { target: { moduleId: mod.id, entryStep: step } };
+  const params = new URLSearchParams(m[3] ?? '');
+  return {
+    target: {
+      moduleId: mod.id,
+      entryStep: step,
+      stageView: normalizeStageView(params.get('view'), mod.id),
+      inspectorTab: normalizeInspectorTab(params.get('tab')),
+    },
+  };
 }
 
 function initialState(lastModuleId: string | null, lastStep: number): { target: NavTarget; unknownSlug: string | null } {
@@ -63,7 +124,12 @@ function initialState(lastModuleId: string | null, lastStep: number): { target: 
   if (parsed && 'target' in parsed) return { target: parsed.target, unknownSlug: null };
   const fallback = curriculum.find((x) => x.id === lastModuleId) ?? curriculum[0]!;
   return {
-    target: { moduleId: fallback.id, entryStep: fallback.id === lastModuleId ? lastStep : 0 },
+    target: {
+      moduleId: fallback.id,
+      entryStep: fallback.id === lastModuleId ? lastStep : 0,
+      stageView: 'diagram',
+      inspectorTab: 'all',
+    },
     unknownSlug: parsed && 'unknownSlug' in parsed ? parsed.unknownSlug : null,
   };
 }
@@ -350,6 +416,9 @@ export function AppShell() {
   const [downloadOpen, setDownloadOpen] = useState(false);
   const [highlightPg19, setHighlightPg19] = useState(false);
   const [inspectingNode, setInspectingNode] = useState(false);
+  const [stageView, setStageView] = useState<StageViewMode>(() => target.stageView);
+  const [inspectorTab, setInspectorTab] = useState<FocusLevel>(() => target.inspectorTab);
+  const [linkCopied, setLinkCopied] = useState(false);
   const [stagePct, setStagePct] = useState(loadInitialSplit);
   const [draggingSplit, setDraggingSplit] = useState(false);
 
@@ -379,9 +448,13 @@ export function AppShell() {
   const onReachEnd = useCallback(() => {
     const nextModule = curriculum[moduleIndex + 1];
     if (!nextModule) return false;
-    setBoot((prev) => ({ ...prev, target: { moduleId: nextModule.id, entryStep: 0 } }));
+    setStageView((cur) => (cur.startsWith('extra:') ? 'diagram' : cur));
+    setBoot((prev) => ({
+      ...prev,
+      target: { moduleId: nextModule.id, entryStep: 0, stageView: 'diagram', inspectorTab },
+    }));
     return true;
-  }, [moduleIndex]);
+  }, [moduleIndex, inspectorTab]);
 
   const controller = useStepController({
     totalSteps: module.steps.length,
@@ -393,10 +466,10 @@ export function AppShell() {
   const { step, goTo, setPlaying, isPlaying } = controller;
   const current = module.steps[step]!;
 
-  // Sync URL hash, document title, progress, and reset walkthrough scroll position on step/module change.
+  // Sync URL hash (including ?view=...&tab=...), document title, and progress.
   useEffect(() => {
     markVisited(module.id, step);
-    const hash = `#/${module.slug}/${step + 1}`;
+    const hash = buildHash(module.slug, step, stageView, inspectorTab);
     if (window.location.hash !== hash) {
       if (!hasMountedRef.current || fromHistoryRef.current || isPlaying) {
         window.history.replaceState(null, '', hash);
@@ -407,14 +480,14 @@ export function AppShell() {
     hasMountedRef.current = true;
     fromHistoryRef.current = false;
     document.title = `M${String(module.number).padStart(2, '0')}·S${step + 1} ${current.title} — PG 19 DBA Visual Academy`;
-  }, [module, step, current.title, markVisited, isPlaying]);
+  }, [module, step, stageView, inspectorTab, current.title, markVisited, isPlaying]);
 
   useEffect(() => {
     desktopInspectorRef.current?.scrollTo({ top: 0 });
     mobileMainRef.current?.scrollTo({ top: 0 });
-  }, [module.id, step]);
+  }, [module.id, step, inspectorTab]);
 
-  // Keep browser Back/Forward and manual hash edits in sync with active module & step.
+  // Keep browser Back/Forward and manual hash edits (including ?view & ?tab) in sync.
   useEffect(() => {
     const syncFromLocation = () => {
       const parsed = parseHash(window.location.hash);
@@ -425,12 +498,14 @@ export function AppShell() {
       }
       fromHistoryRef.current = true;
       setPlaying(false);
-      const { moduleId, entryStep } = parsed.target;
+      const { moduleId, entryStep, stageView: nextView, inspectorTab: nextTab } = parsed.target;
+      setStageView(nextView);
+      setInspectorTab(nextTab);
       if (moduleId === module.id) {
         if (entryStep !== step) goTo(entryStep);
         else fromHistoryRef.current = false;
       } else {
-        setBoot({ target: { moduleId, entryStep }, unknownSlug: null });
+        setBoot({ target: parsed.target, unknownSlug: null });
       }
     };
     window.addEventListener('hashchange', syncFromLocation);
@@ -463,16 +538,41 @@ export function AppShell() {
     (moduleId: string, stepIndex: number) => {
       setPlaying(false);
       if (moduleId === module.id) goTo(stepIndex);
-      else setBoot({ target: { moduleId, entryStep: stepIndex }, unknownSlug: null });
+      else {
+        const nextView = stageView.startsWith('extra:') ? 'diagram' : stageView;
+        setStageView(nextView);
+        setBoot({
+          target: { moduleId, entryStep: stepIndex, stageView: nextView, inspectorTab },
+          unknownSlug: null,
+        });
+      }
       setDrawerOpen(false);
     },
-    [module.id, goTo, setPlaying],
+    [module.id, goTo, setPlaying, stageView, inspectorTab],
   );
 
   const goNextModule = useCallback(() => {
     const nextModule = curriculum[moduleIndex + 1];
     if (nextModule) selectStep(nextModule.id, 0);
   }, [moduleIndex, selectStep]);
+
+  const copyShareLink = useCallback(async () => {
+    const url = window.location.href;
+    try {
+      await navigator.clipboard.writeText(url);
+    } catch {
+      const ta = document.createElement('textarea');
+      ta.value = url;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      document.body.removeChild(ta);
+    }
+    setLinkCopied(true);
+    window.setTimeout(() => setLinkCopied(false), 1600);
+  }, []);
 
   const stepHasPg19 = Boolean(current.isPg19New || current.diagram.nodes.some((n) => n.isPg19));
   const stage = (
@@ -485,8 +585,20 @@ export function AppShell() {
       stepHasPg19={stepHasPg19}
       module={module}
       stepIndex={step}
+      viewMode={stageView}
+      onViewModeChange={setStageView}
       isStageExpanded={stagePct >= 70}
       onToggleExpandStage={() => setStagePct((p) => (p >= 70 ? 55 : 74))}
+      onPrevStep={() => {
+        setPlaying(false);
+        controller.prev();
+      }}
+      onNextStep={() => {
+        setPlaying(false);
+        controller.next();
+      }}
+      canPrevStep={step > 0}
+      canNextStep={step < module.steps.length - 1}
       onInspectChange={setInspectingNode}
     />
   );
@@ -529,12 +641,47 @@ export function AppShell() {
     <button
       type="button"
       onClick={() => setDownloadOpen(true)}
-      className="inline-flex h-11 items-center justify-center gap-1.5 rounded-lg px-2.5 text-xs font-semibold text-emerald-700 hover:bg-emerald-500/10 dark:text-emerald-300 dark:hover:bg-emerald-500/15"
+      className="inline-flex h-11 items-center justify-center gap-1.5 rounded-lg px-2 text-xs font-semibold text-emerald-700 hover:bg-emerald-500/10 md:px-2.5 dark:text-emerald-300 dark:hover:bg-emerald-500/15"
       aria-label="Download practice lab materials"
       title="Download practice guides & scripts"
     >
       <Download className="h-4.5 w-4.5" aria-hidden />
       <span className="hidden lg:inline">Download Labs</span>
+    </button>
+  );
+
+  const calculatorButton = (
+    <button
+      type="button"
+      onClick={() => setInspectorTab((t) => (t === 'calculator' ? 'all' : 'calculator'))}
+      aria-pressed={inspectorTab === 'calculator'}
+      className={`hidden h-11 items-center justify-center gap-1.5 rounded-lg px-2 text-xs font-semibold transition-colors sm:inline-flex md:px-2.5 ${
+        inspectorTab === 'calculator'
+          ? 'bg-cyan-500/15 text-cyan-700 dark:text-cyan-300'
+          : 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800'
+      }`}
+      aria-label="Open PostgreSQL 19 RAM and parameter calculator"
+      title="RAM & Config Calculator"
+    >
+      <Sliders className="h-4.5 w-4.5" aria-hidden />
+      <span className="hidden xl:inline">RAM Calc</span>
+    </button>
+  );
+
+  const shareButton = (
+    <button
+      type="button"
+      onClick={copyShareLink}
+      className={`inline-flex h-11 items-center justify-center gap-1.5 rounded-lg px-2 text-xs font-semibold transition-colors md:px-2.5 ${
+        linkCopied
+          ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
+          : 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800'
+      }`}
+      aria-label={linkCopied ? 'Link copied!' : 'Copy direct link to current view and tab'}
+      title="Copy shareable link to this exact view & tab"
+    >
+      {linkCopied ? <Check className="h-4.5 w-4.5" aria-hidden /> : <Share2 className="h-4.5 w-4.5" aria-hidden />}
+      <span className={linkCopied ? 'inline' : 'hidden 2xl:inline'}>{linkCopied ? 'Copied!' : 'Share'}</span>
     </button>
   );
 
@@ -591,6 +738,7 @@ export function AppShell() {
               </p>
               <p className="truncate text-[13px] font-semibold leading-tight">{current.title}</p>
             </div>
+            {calculatorButton}
             {downloadButton}
             {overviewButton}
             {themeButton}
@@ -609,7 +757,14 @@ export function AppShell() {
               <ModuleHeader module={module} compact />
             </div>
           </details>
-          <StepInspector module={module} stepIndex={step} direction={controller.direction} onSelectStep={(i) => selectStep(module.id, i)} />
+          <StepInspector
+            module={module}
+            stepIndex={step}
+            direction={controller.direction}
+            onSelectStep={(i) => selectStep(module.id, i)}
+            level={inspectorTab}
+            onLevelChange={setInspectorTab}
+          />
         </main>
 
         <MobileBottomNav controller={controller} hasNextModule={hasNextModule} onNextModule={goNextModule} />
@@ -675,6 +830,8 @@ export function AppShell() {
           <kbd className="rounded border border-slate-300 px-1 font-mono dark:border-slate-700">Space</kbd> play
         </span>
         <Pg19Badge className="hidden 2xl:inline-flex" />
+        {calculatorButton}
+        {shareButton}
         {downloadButton}
         {overviewButton}
         {themeButton}
@@ -742,7 +899,14 @@ export function AppShell() {
           </div>
 
           <section ref={desktopInspectorRef} className="min-w-0 flex-1 overflow-y-auto p-4" aria-label="Step walkthrough">
-            <StepInspector module={module} stepIndex={step} direction={controller.direction} onSelectStep={(i) => selectStep(module.id, i)} />
+            <StepInspector
+              module={module}
+              stepIndex={step}
+              direction={controller.direction}
+              onSelectStep={(i) => selectStep(module.id, i)}
+              level={inspectorTab}
+              onLevelChange={setInspectorTab}
+            />
           </section>
         </main>
       </div>

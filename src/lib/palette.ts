@@ -63,6 +63,15 @@ export const EDGE_COLORS: Record<NonNullable<SvgEdge['tone']>, string> = {
   violet: '#a78bfa',
 };
 
+export const EDGE_TEXT_COLORS_LIGHT: Record<NonNullable<SvgEdge['tone']>, string> = {
+  neutral: '#475569',
+  emerald: '#047857',
+  cyan: '#0e7490',
+  amber: '#b45309',
+  rose: '#be123c',
+  violet: '#6d28d9',
+};
+
 export const CALLOUT_COLORS: Record<CalloutTone, string> = {
   info: '#22d3ee',
   warn: '#f59e0b',

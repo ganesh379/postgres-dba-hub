@@ -1,5 +1,5 @@
 import { AnimatePresence, motion } from 'framer-motion';
-import { GitBranch, Layers, Maximize2, Minimize2, MousePointerClick, Sparkles, Workflow, X, ZoomIn, ZoomOut } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Expand, GitBranch, Layers, Maximize2, Minimize2, MousePointerClick, Shrink, Sparkles, Workflow, X, ZoomIn, ZoomOut } from 'lucide-react';
 import { memo, useEffect, useId, useMemo, useRef, useState } from 'react';
 import type { PointerEvent as ReactPointerEvent } from 'react';
 import type { AnimatedPacket, DbaModule, StepDiagram, SvgCallout, SvgNode } from '../../types/curriculum';
@@ -8,6 +8,7 @@ import {
   CALLOUT_COLORS,
   CELL_COLORS,
   EDGE_COLORS,
+  EDGE_TEXT_COLORS_LIGHT,
   PACKET_COLORS,
   STAGE_THEMES,
   STATE_COLORS,
@@ -20,6 +21,8 @@ import { ProcessFlowchartView } from './ProcessFlowchartView';
 const VB_W = 800;
 const VB_H = 450;
 
+export type StageViewMode = 'diagram' | 'process' | 'lifecycle' | `extra:${string}`;
+
 export interface AnimatedSvgStageProps {
   diagram: StepDiagram;
   /** Unique per module+step; restarts packet flights and closes tooltips. */
@@ -31,10 +34,18 @@ export interface AnimatedSvgStageProps {
   /** Current module & step index for extra topic flows and step-by-step process flowchart. */
   module?: DbaModule;
   stepIndex?: number;
+  /** Optional controlled stage view mode (for URL deep-linking). */
+  viewMode?: StageViewMode;
+  onViewModeChange?: (mode: StageViewMode) => void;
   /** Desktop expand-diagram toggle (widens stage partition). */
   isStageExpanded?: boolean;
   onToggleExpandStage?: () => void;
-  /** Notifies parent when a node inspection tooltip is pinned (e.g. to pause auto-play). */
+  /** Optional step navigation inside Full Screen mode. */
+  onPrevStep?: () => void;
+  onNextStep?: () => void;
+  canPrevStep?: boolean;
+  canNextStep?: boolean;
+  /** Notifies parent when a node inspection tooltip is pinned or fullscreen is open (pauses auto-play). */
   onInspectChange?: (inspecting: boolean) => void;
 }
 
@@ -515,8 +526,6 @@ function Tooltip({
   );
 }
 
-type StageViewMode = 'diagram' | 'process' | 'lifecycle' | `extra:${string}`;
-
 export function AnimatedSvgStage({
   diagram,
   stepKey,
@@ -526,8 +535,14 @@ export function AnimatedSvgStage({
   stepHasPg19,
   module,
   stepIndex = 0,
+  viewMode: controlledViewMode,
+  onViewModeChange,
   isStageExpanded,
   onToggleExpandStage,
+  onPrevStep,
+  onNextStep,
+  canPrevStep = false,
+  canNextStep = false,
   onInspectChange,
 }: AnimatedSvgStageProps) {
   const theme = STAGE_THEMES[mode];
@@ -537,7 +552,13 @@ export function AnimatedSvgStage({
   const shadowId = `shadow-${uid}`;
   const gridId = `grid-${uid}`;
 
-  const [viewMode, setViewMode] = useState<StageViewMode>('diagram');
+  const [internalViewMode, setInternalViewMode] = useState<StageViewMode>('diagram');
+  const viewMode = controlledViewMode ?? internalViewMode;
+  const setViewMode = (next: StageViewMode) => {
+    if (onViewModeChange) onViewModeChange(next);
+    else setInternalViewMode(next);
+  };
+  const [fullscreen, setFullscreen] = useState(false);
   const [selected, setSelected] = useState<string | null>(null);
   const [hovered, setHovered] = useState<string | null>(null);
   const [zoom, setZoom] = useState(1);
@@ -548,7 +569,7 @@ export function AnimatedSvgStage({
   const [prevModId, setPrevModId] = useState(module?.id);
   if (prevModId !== module?.id) {
     setPrevModId(module?.id);
-    if (viewMode.startsWith('extra:')) setViewMode('diagram');
+    if (!controlledViewMode && internalViewMode.startsWith('extra:')) setInternalViewMode('diagram');
   }
   if (prevKey !== stepKey) {
     setPrevKey(stepKey);
@@ -559,17 +580,20 @@ export function AnimatedSvgStage({
   }
 
   useEffect(() => {
-    onInspectChange?.(Boolean(selected));
-  }, [selected, onInspectChange]);
+    onInspectChange?.(Boolean(selected) || fullscreen);
+  }, [selected, fullscreen, onInspectChange]);
 
   useEffect(() => {
-    if (!selected) return undefined;
+    if (!selected && !fullscreen) return undefined;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setSelected(null);
+      if (e.key === 'Escape') {
+        if (selected) setSelected(null);
+        else if (fullscreen) setFullscreen(false);
+      }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [selected]);
+  }, [selected, fullscreen]);
 
   const extraFlows = useMemo(() => (module ? EXTRA_FLOWS[module.id] ?? [] : []), [module]);
   const lifecycleDiagram = useMemo(() => (module ? buildModuleLifecycleDiagram(module) : null), [module]);
@@ -630,24 +654,57 @@ export function AnimatedSvgStage({
   };
 
   const tabBtn = (active: boolean) =>
-    `inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold transition-colors ${
+    `inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-1 text-[11px] font-semibold transition-colors ${
       active
-        ? 'bg-cyan-500 text-cyan-950'
-        : 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800'
+        ? 'bg-cyan-500 text-cyan-950 shadow-xs'
+        : 'text-slate-600 hover:bg-slate-200/70 dark:text-slate-300 dark:hover:bg-slate-800'
     }`;
 
   return (
-    <div className="flex h-full w-full flex-col overflow-hidden" style={{ background: theme.bg }}>
-      {/* Row 1: Flow View Switcher (Architecture / Step Flowchart / Extra Topic Flow / Module Journey) */}
+    <div
+      className={
+        fullscreen
+          ? 'fixed inset-0 z-50 flex h-[100dvh] w-screen flex-col overflow-hidden'
+          : 'flex h-full w-full flex-col overflow-hidden'
+      }
+      style={{ background: theme.bg }}
+      role={fullscreen ? 'dialog' : undefined}
+      aria-modal={fullscreen || undefined}
+      aria-label={fullscreen ? 'Full screen diagram view' : undefined}
+    >
+      {/* Fullscreen header bar */}
+      {fullscreen && currentStep && module && (
+        <div className="flex shrink-0 items-center justify-between gap-2 border-b border-slate-200 bg-white px-3 py-2 dark:border-slate-800 dark:bg-[#0d1322]">
+          <div className="min-w-0">
+            <p className="truncate text-[10px] font-bold uppercase tracking-wider text-cyan-700 dark:text-cyan-400">
+              Topic {String(module.number).padStart(2, '0')} · Step {stepIndex + 1} / {module.steps.length}
+            </p>
+            <p className="truncate text-xs font-bold text-slate-900 sm:text-sm dark:text-white">{currentStep.title}</p>
+          </div>
+          <button
+            type="button"
+            onClick={() => setFullscreen(false)}
+            className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg bg-slate-900 px-3 text-xs font-semibold text-white hover:bg-slate-700 dark:bg-slate-100 dark:text-slate-900 dark:hover:bg-white"
+            aria-label="Exit full screen"
+          >
+            <Shrink className="h-3.5 w-3.5" aria-hidden />
+            <span>Exit Full Screen</span>
+          </button>
+        </div>
+      )}
+
+      {/* Row 1: Flow View Switcher (no ugly scrollbar!) */}
       {module && (
-        <div className="flex h-9 shrink-0 items-center gap-1 overflow-x-auto border-b border-slate-200/80 bg-slate-50/90 px-2 dark:border-slate-800/80 dark:bg-[#090e1a]">
+        <div className="no-scrollbar flex shrink-0 items-center gap-1.5 overflow-x-auto border-b border-slate-200/80 bg-slate-50/95 px-2.5 py-1.5 dark:border-slate-800/80 dark:bg-[#090e1a]">
           <button type="button" onClick={() => setViewMode('diagram')} className={tabBtn(viewMode === 'diagram')}>
-            <Layers className="h-3.5 w-3.5" aria-hidden />
-            Diagram View
+            <Layers className="h-3.5 w-3.5 shrink-0" aria-hidden />
+            <span className="sm:hidden">Diagram</span>
+            <span className="hidden sm:inline">Diagram View</span>
           </button>
           <button type="button" onClick={() => setViewMode('process')} className={tabBtn(viewMode === 'process')}>
-            <Workflow className="h-3.5 w-3.5" aria-hidden />
-            Step Flowchart
+            <Workflow className="h-3.5 w-3.5 shrink-0" aria-hidden />
+            <span className="sm:hidden">Flowchart</span>
+            <span className="hidden sm:inline">Step Flowchart</span>
           </button>
           {extraFlows.map((ef) => (
             <button
@@ -657,25 +714,26 @@ export function AnimatedSvgStage({
               className={tabBtn(viewMode === `extra:${ef.id}`)}
               title={ef.subtitle}
             >
-              <Sparkles className="h-3.5 w-3.5" aria-hidden />
-              <span className="max-w-[180px] truncate">{ef.title}</span>
+              <Sparkles className="h-3.5 w-3.5 shrink-0" aria-hidden />
+              <span className="max-w-[140px] truncate sm:max-w-[190px]">{ef.title}</span>
             </button>
           ))}
           <button type="button" onClick={() => setViewMode('lifecycle')} className={tabBtn(viewMode === 'lifecycle')}>
-            <GitBranch className="h-3.5 w-3.5" aria-hidden />
-            All 6 Steps Overview
+            <GitBranch className="h-3.5 w-3.5 shrink-0" aria-hidden />
+            <span className="sm:hidden">All 6 Steps</span>
+            <span className="hidden sm:inline">All 6 Steps Overview</span>
           </button>
         </div>
       )}
 
-      {/* Row 2: Highlight PG 19 + Hover/Pin Hint + Zoom & Expand Partition */}
+      {/* Row 2: Show New in PG 19 + Info Hint + Zoom & Expand Partition */}
       {viewMode !== 'process' && (
-        <div className="flex h-9 shrink-0 items-center justify-between gap-2 border-b border-slate-200/80 bg-white/75 px-2.5 backdrop-blur dark:border-slate-800/80 dark:bg-[#0d1322]/80">
+        <div className="flex shrink-0 items-center justify-between gap-2 border-b border-slate-200/80 bg-white/80 px-2.5 py-1.5 backdrop-blur dark:border-slate-800/80 dark:bg-[#0d1322]/80">
           <button
             type="button"
             onClick={onToggleHighlight}
             aria-pressed={highlightPg19}
-            className={`relative inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-semibold transition-colors before:absolute before:-inset-y-2 before:inset-x-0 before:content-[''] md:text-xs ${
+            className={`relative inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-semibold transition-colors before:absolute before:-inset-y-1.5 before:inset-x-0 before:content-[''] md:text-xs ${
               highlightPg19
                 ? 'border-emerald-400 bg-emerald-500/90 text-emerald-950'
                 : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800'
@@ -683,9 +741,9 @@ export function AnimatedSvgStage({
           >
             <Sparkles className="h-3.5 w-3.5 shrink-0" aria-hidden />
             <span className="whitespace-nowrap">
-              <span className="hidden min-[400px]:inline">Show New in </span>PG 19
+              <span className="hidden min-[380px]:inline">Show New in </span>PG 19
             </span>
-            {!stepHasPg19 && highlightPg19 && <span className="opacity-70">(none here)</span>}
+            {!stepHasPg19 && highlightPg19 && <span className="opacity-70">(none)</span>}
           </button>
 
           <div className="flex items-center gap-1.5">
@@ -693,15 +751,16 @@ export function AnimatedSvgStage({
               <button
                 type="button"
                 onClick={() => setSelected(null)}
-                className="relative inline-flex items-center gap-1 rounded-full border border-cyan-500/40 bg-cyan-500/10 px-2 py-0.5 text-[11px] font-medium text-cyan-800 hover:bg-cyan-500/20 before:absolute before:-inset-y-2 before:inset-x-0 before:content-[''] dark:text-cyan-300"
+                className="relative inline-flex items-center gap-1 rounded-full border border-cyan-500/40 bg-cyan-500/10 px-2 py-0.5 text-[11px] font-medium text-cyan-800 hover:bg-cyan-500/20 before:absolute before:-inset-y-1.5 before:inset-x-0 before:content-[''] dark:text-cyan-300"
               >
-                <span className="max-w-[120px] truncate">{tooltipNode.label}</span>
+                <span className="max-w-[110px] truncate">{tooltipNode.label}</span>
                 <X className="h-3 w-3 shrink-0" aria-hidden />
               </button>
             ) : (
-              <span className="hidden items-center gap-1 text-[11px] text-slate-500 lg:inline-flex dark:text-slate-400">
+              <span className="inline-flex items-center gap-1 text-[11px] text-slate-500 dark:text-slate-400">
                 <MousePointerClick className="h-3.5 w-3.5 shrink-0" aria-hidden />
-                Hover or click any box for info
+                <span className="hidden lg:inline">Hover or click any box for info</span>
+                <span className="lg:hidden">Tap box for info</span>
               </span>
             )}
 
@@ -741,7 +800,7 @@ export function AnimatedSvgStage({
               </button>
             </div>
 
-            {onToggleExpandStage && (
+            {!fullscreen && onToggleExpandStage && (
               <button
                 type="button"
                 onClick={onToggleExpandStage}
@@ -750,7 +809,7 @@ export function AnimatedSvgStage({
                 title={isStageExpanded ? 'Restore default split' : 'Widen flowchart area'}
               >
                 {isStageExpanded ? <Minimize2 className="h-3.5 w-3.5" /> : <Maximize2 className="h-3.5 w-3.5" />}
-                <span className="hidden xl:inline">{isStageExpanded ? 'Restore' : 'Expand'}</span>
+                <span className="hidden xl:inline">{isStageExpanded ? 'Restore' : 'Widen'}</span>
               </button>
             )}
           </div>
@@ -810,6 +869,7 @@ export function AnimatedSvgStage({
                     const geo = edgeGeometry(a, b, pairSet.has(`${e.to}|${e.from}`));
                     const tone = e.tone ?? 'neutral';
                     const color = EDGE_COLORS[tone];
+                    const labelColor = mode === 'light' ? EDGE_TEXT_COLORS_LIGHT[tone] : color;
                     const pgDim = highlightPg19 && !e.isPg19;
                     const focusDim = focusId ? !(e.from === focusId || e.to === focusId) : false;
                     const dim = pgDim || focusDim;
@@ -833,8 +893,8 @@ export function AnimatedSvgStage({
                         />
                         {e.label && (
                           <motion.g initial={false} animate={{ x: geo.labelX, y: geo.labelY }} transition={{ type: 'spring', stiffness: 140, damping: 20 }}>
-                            <rect x={-(e.label.length * 5.2 + 10) / 2} y={-8} width={e.label.length * 5.2 + 10} height={15} rx={4} style={{ fill: theme.bg }} opacity={0.94} stroke={hexToRgba(color, 0.5)} strokeWidth={0.8} />
-                            <text x={0} y={3} textAnchor="middle" style={{ fill: color, fontSize: 9, fontWeight: 600, fontFamily: 'JetBrains Mono, ui-monospace, monospace' }}>
+                            <rect x={-(e.label.length * 5.2 + 10) / 2} y={-8} width={e.label.length * 5.2 + 10} height={15} rx={4} style={{ fill: theme.bg }} opacity={0.96} stroke={hexToRgba(labelColor, 0.5)} strokeWidth={0.8} />
+                            <text x={0} y={3} textAnchor="middle" style={{ fill: labelColor, fontSize: 9, fontWeight: 700, fontFamily: 'JetBrains Mono, ui-monospace, monospace' }}>
                               {e.label}
                             </text>
                           </motion.g>
@@ -917,6 +977,43 @@ export function AnimatedSvgStage({
               </AnimatePresence>
             </g>
           </svg>
+
+          {/* Bottom-right floating Full Screen toggle button (works on both mobile & desktop) */}
+          <button
+            type="button"
+            onClick={() => setFullscreen((f) => !f)}
+            className="absolute bottom-2 right-2 z-10 inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-300/90 bg-white/90 px-2.5 text-[11px] font-semibold text-slate-700 shadow-sm backdrop-blur transition-colors hover:bg-white dark:border-slate-700 dark:bg-slate-900/90 dark:text-slate-200 dark:hover:bg-slate-800"
+            aria-label={fullscreen ? 'Exit full screen diagram' : 'View diagram in full screen'}
+            title={fullscreen ? 'Exit full screen (Esc)' : 'View diagram in full screen'}
+          >
+            {fullscreen ? <Shrink className="h-4 w-4" aria-hidden /> : <Expand className="h-4 w-4" aria-hidden />}
+            <span className="hidden sm:inline">{fullscreen ? 'Exit Full Screen' : 'Full Screen'}</span>
+          </button>
+        </div>
+      )}
+
+      {/* Fullscreen bottom step bar */}
+      {fullscreen && module && (
+        <div className="flex shrink-0 items-center justify-between gap-2 border-t border-slate-200 bg-white px-3 py-2 dark:border-slate-800 dark:bg-[#0d1322]">
+          <button
+            type="button"
+            onClick={onPrevStep}
+            disabled={!canPrevStep}
+            className="inline-flex h-10 items-center gap-1 rounded-lg bg-slate-100 px-3 text-xs font-semibold text-slate-800 hover:bg-slate-200 disabled:opacity-35 dark:bg-slate-800 dark:text-slate-100"
+          >
+            <ChevronLeft className="h-4 w-4" aria-hidden /> Prev
+          </button>
+          <span className="font-mono text-xs font-bold text-slate-600 dark:text-slate-300">
+            Step {stepIndex + 1} / {module.steps.length}
+          </span>
+          <button
+            type="button"
+            onClick={onNextStep}
+            disabled={!canNextStep}
+            className="inline-flex h-10 items-center gap-1 rounded-lg bg-cyan-500 px-3 text-xs font-semibold text-cyan-950 hover:bg-cyan-400 disabled:opacity-35"
+          >
+            Next <ChevronRight className="h-4 w-4" aria-hidden />
+          </button>
         </div>
       )}
     </div>

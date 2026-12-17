@@ -1,5 +1,5 @@
 import { AnimatePresence, motion } from 'framer-motion';
-import { ArrowRight, BookOpen, Boxes, Download, FileCode2, GitCompareArrows, GraduationCap, HelpCircle, ListOrdered, Printer, Rocket } from 'lucide-react';
+import { ArrowRight, BookOpen, Boxes, Download, FileCode2, GitCompareArrows, GraduationCap, HelpCircle, ListOrdered, Printer, Rocket, Sliders } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { MODULE_GUIDES } from '../../data/moduleGuides';
 import { TOPIC_RUNBOOKS } from '../../data/topicRunbooks';
@@ -8,17 +8,21 @@ import type { DbaModule } from '../../types/curriculum';
 import { Pg19Badge } from '../common/Pg19Badge';
 import { CliCommandBlock } from './CliCommandBlock';
 import { DbaNotesPanel } from './DbaNotesPanel';
+import { PgSizingCalculator } from './PgSizingCalculator';
 import { TerminalOutput } from './TerminalOutput';
 import { TopicRunbookPanel } from './TopicRunbookPanel';
+
+export type FocusLevel = 'all' | 'runbook' | 'calculator' | 'junior' | 'hands-on' | 'advanced';
 
 interface StepInspectorProps {
   module: DbaModule;
   stepIndex: number;
   direction: 1 | -1;
   onSelectStep: (index: number) => void;
+  /** Optional controlled tab state (for URL deep-linking). */
+  level?: FocusLevel;
+  onLevelChange?: (level: FocusLevel) => void;
 }
-
-type FocusLevel = 'all' | 'runbook' | 'junior' | 'hands-on' | 'advanced';
 
 function terminalTitle(lang: string, moduleNumber: number): string {
   if (lang === 'sql') return 'psql (19.1) — postgres@pg19-primary:5432';
@@ -26,8 +30,13 @@ function terminalTitle(lang: string, moduleNumber: number): string {
   return 'dba@pg19-node-1: ~ — bash';
 }
 
-export function StepInspector({ module, stepIndex, direction, onSelectStep }: StepInspectorProps) {
-  const [level, setLevel] = useState<FocusLevel>('all');
+export function StepInspector({ module, stepIndex, direction, onSelectStep, level: controlledLevel, onLevelChange }: StepInspectorProps) {
+  const [internalLevel, setInternalLevel] = useState<FocusLevel>('all');
+  const level = controlledLevel ?? internalLevel;
+  const setLevel = (next: FocusLevel) => {
+    if (onLevelChange) onLevelChange(next);
+    else setInternalLevel(next);
+  };
   const step = module.steps[stepIndex];
   const guide = MODULE_GUIDES[module.id];
   const runbook = TOPIC_RUNBOOKS[module.id];
@@ -82,6 +91,19 @@ export function StepInspector({ module, stepIndex, direction, onSelectStep }: St
         <div className="flex flex-wrap items-center gap-1" role="group" aria-label="Filter detail level">
           {levelBtn('all', 'Complete Guide')}
           {levelBtn('runbook', runbook?.kind === 'howto' ? 'Ready-to-Paste Setup' : 'Production Settings')}
+          <button
+            type="button"
+            onClick={() => setLevel('calculator')}
+            aria-pressed={level === 'calculator'}
+            className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-[11px] font-semibold transition-colors ${
+              level === 'calculator'
+                ? 'bg-cyan-500 text-cyan-950'
+                : 'bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700'
+            }`}
+          >
+            <Sliders className="h-3 w-3" aria-hidden />
+            RAM Calculator
+          </button>
           {levelBtn('junior', 'Beginner Basics')}
           {levelBtn('hands-on', 'Steps & Commands')}
           {levelBtn('advanced', 'Tips & Q&A')}
@@ -127,6 +149,16 @@ export function StepInspector({ module, stepIndex, direction, onSelectStep }: St
             transition={{ duration: 0.2 }}
           >
             <TopicRunbookPanel module={module} />
+          </motion.div>
+        ) : level === 'calculator' ? (
+          <motion.div
+            key="pg-calculator"
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -8 }}
+            transition={{ duration: 0.2 }}
+          >
+            <PgSizingCalculator />
           </motion.div>
         ) : (
         <motion.div

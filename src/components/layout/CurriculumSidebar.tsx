@@ -203,16 +203,30 @@ export function CurriculumSidebar({ modules, activeModuleId, activeStep, visited
           ) : null,
         )}
       </div>
-      <div className="border-t border-slate-200 p-2 dark:border-slate-800">
+      <div className="flex items-center gap-2 border-t border-slate-200 p-2 dark:border-slate-800">
         <button
           type="button"
           onClick={() => {
             if (window.confirm('Reset all module progress?')) onResetProgress();
           }}
-          className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-lg text-xs font-semibold text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800"
+          className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-lg border border-slate-200 px-2 text-xs font-semibold text-slate-600 transition-colors hover:bg-slate-100 dark:border-slate-800 dark:text-slate-300 dark:hover:bg-slate-800"
         >
-          <RotateCcw className="h-3.5 w-3.5" aria-hidden /> Reset progress
+          <RotateCcw className="h-3.5 w-3.5 shrink-0" aria-hidden />
+          <span>Reset</span>
         </button>
+        <a
+          href="https://www.linkedin.com/in/ptganesh/"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-lg bg-[#0A66C2] px-2.5 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-[#004182]"
+          aria-label="Follow Ganesh on LinkedIn"
+          title="Follow on LinkedIn (opens profile directly)"
+        >
+          <svg viewBox="0 0 24 24" className="h-3.5 w-3.5 shrink-0 fill-current" aria-hidden="true">
+            <path d="M20.45 20.45h-3.56v-5.57c0-1.33-.03-3.04-1.85-3.04-1.85 0-2.14 1.45-2.14 2.94v5.67H9.34V9h3.41v1.56h.05c.48-.9 1.64-1.85 3.37-1.85 3.6 0 4.27 2.37 4.27 5.46v6.28zM5.34 7.43a2.06 2.06 0 1 1 0-4.12 2.06 2.06 0 0 1 0 4.12zM7.12 20.45H3.56V9h3.56v11.45z" />
+          </svg>
+          <span>Follow</span>
+        </a>
       </div>
     </div>
   );

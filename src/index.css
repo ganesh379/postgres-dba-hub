@@ -52,6 +52,15 @@ svg [role='button']:focus-visible .node-focus-ring {
   scrollbar-color: #334155 transparent;
 }
 
+.no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
