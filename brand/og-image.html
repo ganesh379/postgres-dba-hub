@@ -1,0 +1,122 @@
+<!doctype html>
+<!-- Source for public/og-image.png (1200×630). Rendered by brand/generate.mjs with headless Chrome. -->
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700;800;900&family=JetBrains+Mono:wght@500;700&display=block" rel="stylesheet" />
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 1200px; height: 630px; overflow: hidden; }
+  body {
+    font-family: Inter, 'Segoe UI', system-ui, sans-serif;
+    color: #F1F5F9;
+    background:
+      radial-gradient(620px 420px at 8% 0%, rgba(16,185,129,.20), transparent 70%),
+      radial-gradient(560px 420px at 100% 100%, rgba(34,211,238,.16), transparent 70%),
+      #0B0F19;
+    position: relative;
+  }
+  .grid {
+    position: absolute; inset: 0;
+    background-image:
+      linear-gradient(rgba(148,163,184,.07) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(148,163,184,.07) 1px, transparent 1px);
+    background-size: 40px 40px;
+    mask-image: radial-gradient(900px 600px at 70% 50%, #000 30%, transparent 85%);
+  }
+  .wrap { position: absolute; inset: 0; padding: 64px 72px; display: flex; }
+  .left { width: 600px; display: flex; flex-direction: column; }
+  .brand { display: flex; align-items: center; gap: 18px; }
+  .brand img { width: 72px; height: 72px; }
+  .word { font-size: 34px; font-weight: 800; letter-spacing: -.5px; }
+  .word b { font-weight: 800; background: linear-gradient(90deg, #34D399, #22D3EE); -webkit-background-clip: text; color: transparent; }
+  h1 { margin-top: 44px; font-size: 64px; line-height: 1.04; font-weight: 900; letter-spacing: -2px; }
+  h1 span { background: linear-gradient(90deg, #34D399, #22D3EE); -webkit-background-clip: text; color: transparent; }
+  .sub { margin-top: 22px; max-width: 540px; font-size: 25px; line-height: 1.4; color: #94A3B8; font-weight: 500; }
+  .chips { margin-top: auto; display: flex; gap: 12px; flex-wrap: wrap; }
+  .chip { font-size: 18px; font-weight: 700; padding: 9px 16px; border-radius: 999px; border: 1.5px solid #1F2A40; background: #111827; color: #CBD5E1; }
+  .chip.new { border-color: rgba(16,185,129,.65); background: rgba(16,185,129,.15); color: #6EE7B7; letter-spacing: 1.5px; font-weight: 800; }
+  .right { flex: 1; position: relative; }
+  .right svg { position: absolute; right: -24px; top: 34px; width: 470px; height: 470px; }
+  .url { position: absolute; right: 72px; top: 88px; font-family: 'JetBrains Mono', monospace; font-size: 20px; font-weight: 700; color: #64748B; }
+  .url i { font-style: normal; color: #34D399; }
+</style>
+</head>
+<body>
+<div class="grid"></div>
+<div class="wrap">
+  <div class="left">
+    <div class="brand">
+      <img src="../public/favicon.svg" alt="" />
+      <div class="word">Postgres<b>Pilot</b></div>
+    </div>
+    <h1>PostgreSQL 19<br /><span>DBA Visual Academy</span></h1>
+    <p class="sub">Animated internals, replication, HA, backup &amp; tuning — junior to senior DBA.</p>
+    <div class="chips">
+      <span class="chip new">PG 19 NEW</span>
+      <span class="chip">12 modules</span>
+      <span class="chip">72 animated steps</span>
+    </div>
+  </div>
+  <div class="right">
+    <!-- Mini topology: pooler → primary → two standbys, WAL packets in flight -->
+    <svg viewBox="0 0 500 500" font-family="'JetBrains Mono', monospace">
+      <defs>
+        <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+          <path d="M0 0 10 5 0 10z" fill="#475569" />
+        </marker>
+        <filter id="glow" x="-50%" y="-50%" width="200%" height="200%">
+          <feGaussianBlur stdDeviation="6" result="b" />
+          <feMerge><feMergeNode in="b" /><feMergeNode in="SourceGraphic" /></feMerge>
+        </filter>
+      </defs>
+      <g stroke="#334155" stroke-width="2.5" fill="none" marker-end="url(#arr)">
+        <path d="M250 112 V178" />
+        <path d="M222 262 C180 300 140 320 128 352" />
+        <path d="M278 262 C320 300 360 320 372 352" />
+      </g>
+      <g stroke="#334155" stroke-width="2" fill="none" stroke-dasharray="5 7">
+        <path d="M250 262 V420" />
+      </g>
+      <!-- pooler -->
+      <g>
+        <rect x="160" y="50" width="180" height="62" rx="14" fill="rgba(34,211,238,.10)" stroke="#22D3EE" stroke-width="2.5" />
+        <text x="250" y="78" text-anchor="middle" font-size="17" font-weight="700" fill="#A5F3FC">PgBouncer</text>
+        <text x="250" y="99" text-anchor="middle" font-size="12" fill="#67E8F9" opacity=".8">pool_mode=transaction</text>
+      </g>
+      <!-- primary -->
+      <g filter="url(#glow)">
+        <rect x="150" y="180" width="200" height="82" rx="16" fill="rgba(16,185,129,.16)" stroke="#10B981" stroke-width="3" />
+      </g>
+      <text x="250" y="214" text-anchor="middle" font-size="20" font-weight="700" fill="#6EE7B7">primary</text>
+      <text x="250" y="240" text-anchor="middle" font-size="13" fill="#34D399" opacity=".85">io_method=worker</text>
+      <!-- standbys -->
+      <g>
+        <rect x="40" y="354" width="176" height="70" rx="14" fill="rgba(34,211,238,.10)" stroke="#22D3EE" stroke-width="2.5" />
+        <text x="128" y="384" text-anchor="middle" font-size="17" font-weight="700" fill="#A5F3FC">standby-1</text>
+        <text x="128" y="405" text-anchor="middle" font-size="12" fill="#67E8F9" opacity=".8">streaming · sync</text>
+      </g>
+      <g>
+        <rect x="284" y="354" width="176" height="70" rx="14" fill="rgba(34,211,238,.10)" stroke="#22D3EE" stroke-width="2.5" />
+        <text x="372" y="384" text-anchor="middle" font-size="17" font-weight="700" fill="#A5F3FC">standby-2</text>
+        <text x="372" y="405" text-anchor="middle" font-size="12" fill="#67E8F9" opacity=".8">streaming · async</text>
+      </g>
+      <!-- archive -->
+      <g>
+        <rect x="196" y="440" width="108" height="40" rx="10" fill="rgba(139,92,246,.12)" stroke="#8B5CF6" stroke-width="2" />
+        <text x="250" y="465" text-anchor="middle" font-size="13" font-weight="700" fill="#C4B5FD">pgBackRest</text>
+      </g>
+      <!-- WAL packets -->
+      <g font-size="10" font-weight="700" text-anchor="middle">
+        <g transform="translate(176 306)"><rect x="-26" y="-11" width="52" height="22" rx="6" fill="#F59E0B" /><text y="4" fill="#0B0F19">WAL</text></g>
+        <g transform="translate(330 318)"><rect x="-26" y="-11" width="52" height="22" rx="6" fill="#F59E0B" /><text y="4" fill="#0B0F19">WAL</text></g>
+        <g transform="translate(250 142)"><circle r="7" fill="#22D3EE" /></g>
+      </g>
+    </svg>
+  </div>
+</div>
+<div class="url"><i>›</i> postgrespilot.tech</div>
+</body>
+</html>

@@ -1,0 +1,25 @@
+# PostgresPilot — PostgreSQL 19 DBA Visual Academy
+
+> Free, interactive, animated PostgreSQL 19 DBA training. 12 modules × 6 animated steps (72 total) take a learner from junior to senior DBA. Every step pairs an animated architecture diagram with an explanation, copyable psql/CLI commands, simulated terminal output, production tips, pitfalls and key parameters. PostgreSQL 19 features are marked "PG 19 NEW" with a note on what changed versus PG 16–18.
+
+Site: https://postgrespilot.tech/
+Deep links use hash routes: `https://postgrespilot.tech/#/<module-slug>/<step 1-6>`.
+Terminal output is simulated for teaching; verify PostgreSQL 19 syntax and defaults against the official release documentation before production use.
+
+## Part I — PostgreSQL 19 internals
+
+- [Server Architecture, Memory & PG 19 Auto-Scaling Async I/O](https://postgrespilot.tech/#/server-architecture-memory-aio/1): postmaster and backend forking, shared vs. private memory, io_min_workers / io_max_workers auto-scaling, pg_aios and pg_stat_io.
+- [Physical Storage, MVCC & PG 19 REPACK (CONCURRENTLY)](https://postgrespilot.tech/#/storage-mvcc-repack/1): 8KB heap pages, tuple headers, MVCC versioning, VACUUM visibility/free-space maps, online table rewrite.
+- [Write-Ahead Log (WAL), Checkpoints & Online Checksums](https://postgrespilot.tech/#/wal-checkpoints-checksums/1): the write-ahead rule, full-page writes, checkpoint pacing, crash recovery, enabling data checksums without downtime.
+- [Query Planner, Indexing, EXPLAIN (IO) & pg_plan_advice](https://postgrespilot.tech/#/planner-indexing-explain-plan-advice/1): cost-based planning, B-tree/GIN/GiST/BRIN, async-I/O-aware EXPLAIN, plan stability tools.
+- [Concurrency, Locks, 64-Bit Multixacts & Isolation Levels](https://postgrespilot.tech/#/concurrency-locks-multixacts-isolation/1): heavyweight and row locks, deadlocks, snapshots per isolation level, SSI, lock observability.
+- [Streaming Replication, WAIT FOR LSN & Zero-Restart Logical Replication](https://postgrespilot.tech/#/replication-wait-for-lsn-logical/1): physical streaming, slots, synchronous commit, read-your-writes on replicas, restart-free logical decoding.
+- [Declarative Partitioning, postgres_fdw & DDL Internals](https://postgrespilot.tech/#/partitioning-fdw-ddl/1): partition pruning, online attach/detach, TOAST with lz4, federated queries with imported statistics, DDL extraction.
+- [Security (SCRAM/OAuth/SNI), Backup & pg_upgrade](https://postgrespilot.tech/#/security-backup-upgrade/1): pg_hba.conf, SCRAM and OAuth authentication, TLS SNI routing, logical vs. physical backups, fast major upgrades.
+
+## Part II — Production DBA tooling
+
+- [Connection Pooling & Query Routing (PgBouncer & Pgpool-II)](https://postgrespilot.tech/#/pgbouncer-pgpool/1): why process-per-connection needs pooling, transaction pooling with prepared statements, zero-downtime maintenance, read/write splitting.
+- [Automated High Availability & Failover (Patroni + etcd + HAProxy)](https://postgrespilot.tech/#/patroni-etcd-haproxy/1): leader leases, REST health checks, crash detection, leader election, promotion, traffic cutover, pg_rewind rejoin.
+- [Enterprise Backup & Point-In-Time Recovery (pgBackRest & WAL-G)](https://postgrespilot.tech/#/pgbackrest-walg-pitr/1): parallel backups to object storage, full/diff/incremental chains, async WAL archiving, retention, PITR, WAL-G delta backups.
+- [Observability, CDC & Core Extensions (Prometheus/Grafana, PMM, Debezium, pgvector)](https://postgrespilot.tech/#/observability-cdc-pgvector/1): metrics pipelines and golden signals, query analytics, change data capture to Kafka, vector search internals, wait-event incident playbook.

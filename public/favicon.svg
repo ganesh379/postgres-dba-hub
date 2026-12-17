@@ -1,1 +1,22 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="#0B0F19"/><ellipse cx="32" cy="18" rx="18" ry="7" fill="none" stroke="#10b981" stroke-width="4"/><path d="M14 18v28c0 4 8 7 18 7s18-3 18-7V18" fill="none" stroke="#22d3ee" stroke-width="4"/><path d="M14 32c0 4 8 7 18 7s18-3 18-7" fill="none" stroke="#10b981" stroke-width="4"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="PostgresPilot">
+  <defs>
+    <linearGradient id="pp-tile" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#131B2E"/>
+      <stop offset="1" stop-color="#0B0F19"/>
+    </linearGradient>
+    <linearGradient id="pp-body" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#22D3EE"/>
+      <stop offset="1" stop-color="#10B981"/>
+    </linearGradient>
+    <clipPath id="pp-clip"><path d="M10 17a18 6.5 0 0 1 36 0v29a18 6.5 0 0 1-36 0z"/></clipPath>
+  </defs>
+  <rect width="64" height="64" rx="15" fill="url(#pp-tile)"/>
+  <rect x="1" y="1" width="62" height="62" rx="14" fill="none" stroke="#10B981" stroke-opacity=".35" stroke-width="2"/>
+  <!-- database cylinder -->
+  <path d="M10 17a18 6.5 0 0 1 36 0v29a18 6.5 0 0 1-36 0z" fill="url(#pp-body)"/>
+  <ellipse cx="28" cy="17" rx="18" ry="6.5" fill="#A5F3FC"/>
+  <ellipse cx="28" cy="17" rx="11" ry="3.4" fill="#22D3EE" fill-opacity=".55"/>
+  <path d="M10 27.5a18 6.5 0 0 0 36 0M10 37.5a18 6.5 0 0 0 36 0" fill="none" stroke="#0B0F19" stroke-width="2.6" stroke-opacity=".55" clip-path="url(#pp-clip)"/>
+  <!-- pilot heading arrow -->
+  <path d="M54.2 33.8 45 57.1 42.2 45.8 30.9 43z" fill="#F8FAFC" stroke="#0B0F19" stroke-width="3.2" stroke-linejoin="round" paint-order="stroke"/>
+</svg>

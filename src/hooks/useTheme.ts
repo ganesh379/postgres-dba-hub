@@ -16,7 +16,10 @@ export function useTheme() {
     const root = document.documentElement;
     root.classList.toggle('dark', theme === 'dark');
     root.style.colorScheme = theme;
-    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme === 'dark' ? '#0B0F19' : '#f8fafc');
+    // index.html ships one theme-color per prefers-color-scheme; the in-app toggle overrides both.
+    document
+      .querySelectorAll('meta[name="theme-color"]')
+      .forEach((m) => m.setAttribute('content', theme === 'dark' ? '#0B0F19' : '#f8fafc'));
     try {
       window.localStorage.setItem(KEY, theme);
     } catch {

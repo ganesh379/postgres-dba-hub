@@ -1,0 +1,20 @@
+{
+  "name": "PostgresPilot — PostgreSQL 19 DBA Visual Academy",
+  "short_name": "PostgresPilot",
+  "description": "Interactive, animated PostgreSQL 19 DBA training: internals, PG 19 features, replication, HA, backup, pooling and observability.",
+  "id": "/",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0B0F19",
+  "theme_color": "#0B0F19",
+  "lang": "en",
+  "categories": ["education", "developer", "productivity"],
+  "icons": [
+    { "src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" },
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

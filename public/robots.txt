@@ -1,0 +1,6 @@
+# PostgresPilot — https://postgrespilot.tech
+# Static curriculum site: everything is public and crawlable.
+User-agent: *
+Allow: /
+
+Sitemap: https://postgrespilot.tech/sitemap.xml

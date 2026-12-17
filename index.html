@@ -2,27 +2,122 @@
 <html lang="en" class="dark">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <meta name="theme-color" content="#0B0F19" />
+    <title>PostgresPilot — PostgreSQL 19 DBA Visual Academy</title>
+    <meta name="description" content="Free, interactive PostgreSQL 19 DBA training: 12 modules and 72 animated steps covering internals, MVCC, WAL, replication, Patroni HA, pgBackRest, PgBouncer and observability — junior to senior DBA." />
+    <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1" />
+    <meta name="author" content="PostgresPilot" />
+    <meta name="application-name" content="PostgresPilot" />
+    <meta name="apple-mobile-web-app-title" content="PostgresPilot" />
+    <meta name="color-scheme" content="dark light" />
+    <meta name="theme-color" content="#0B0F19" media="(prefers-color-scheme: dark)" />
+    <meta name="theme-color" content="#F8FAFC" media="(prefers-color-scheme: light)" />
+    <link rel="canonical" href="https://postgrespilot.tech/" />
+
+    <!-- Icons & PWA manifest -->
+    <link rel="icon" href="/favicon.ico" sizes="48x48" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="manifest" href="/site.webmanifest" />
+
+    <!-- Open Graph (Facebook, LinkedIn, WhatsApp, Slack, Discord …) -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="PostgresPilot" />
+    <meta property="og:locale" content="en_US" />
+    <meta property="og:url" content="https://postgrespilot.tech/" />
+    <meta property="og:title" content="PostgresPilot — PostgreSQL 19 DBA Visual Academy" />
+    <meta property="og:description" content="Animated PostgreSQL 19 internals, replication, HA, backup & tuning. 12 modules · 72 interactive steps · junior to senior DBA." />
+    <meta property="og:image" content="https://postgrespilot.tech/og-image.png" />
+    <meta property="og:image:secure_url" content="https://postgrespilot.tech/og-image.png" />
+    <meta property="og:image:type" content="image/png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="PostgresPilot — PostgreSQL 19 DBA Visual Academy: PgBouncer, primary and standby replication diagram" />
+
+    <!-- X / Twitter -->
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="PostgresPilot — PostgreSQL 19 DBA Visual Academy" />
+    <meta name="twitter:description" content="Animated PostgreSQL 19 internals, replication, HA, backup & tuning. 12 modules · 72 interactive steps." />
+    <meta name="twitter:image" content="https://postgrespilot.tech/og-image.png" />
+    <meta name="twitter:image:alt" content="PostgresPilot — PostgreSQL 19 DBA Visual Academy" />
+
+    <!-- Structured data -->
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "WebSite",
+            "@id": "https://postgrespilot.tech/#website",
+            "url": "https://postgrespilot.tech/",
+            "name": "PostgresPilot",
+            "alternateName": "PostgreSQL 19 DBA Visual Academy",
+            "inLanguage": "en",
+            "publisher": { "@id": "https://postgrespilot.tech/#org" }
+          },
+          {
+            "@type": "Organization",
+            "@id": "https://postgrespilot.tech/#org",
+            "name": "PostgresPilot",
+            "url": "https://postgrespilot.tech/",
+            "logo": { "@type": "ImageObject", "url": "https://postgrespilot.tech/icon-512.png", "width": 512, "height": 512 }
+          },
+          {
+            "@type": "Course",
+            "@id": "https://postgrespilot.tech/#course",
+            "name": "PostgreSQL 19 DBA Visual Academy",
+            "description": "Interactive, animated PostgreSQL 19 DBA training across 12 modules and 72 steps: server architecture and async I/O, MVCC and REPACK, WAL and checksums, query planning, locking, replication, partitioning, security and upgrades, PgBouncer, Patroni HA, pgBackRest PITR and observability.",
+            "url": "https://postgrespilot.tech/",
+            "image": "https://postgrespilot.tech/og-image.png",
+            "inLanguage": "en",
+            "educationalLevel": "Beginner to Advanced",
+            "teaches": ["PostgreSQL 19 administration", "MVCC and VACUUM", "Write-ahead logging", "Streaming and logical replication", "High availability with Patroni", "Backup and point-in-time recovery", "Connection pooling", "Query tuning", "Database observability"],
+            "isAccessibleForFree": true,
+            "provider": { "@id": "https://postgrespilot.tech/#org" },
+            "offers": { "@type": "Offer", "category": "Free", "price": 0, "priceCurrency": "USD" },
+            "hasCourseInstance": {
+              "@type": "CourseInstance",
+              "courseMode": "Online",
+              "courseWorkload": "PT12H"
+            }
+          }
+        ]
+      }
+    </script>
+
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
       href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600;700&display=swap"
       rel="stylesheet"
     />
-    <meta name="description" content="Interactive, animated PostgreSQL 19 DBA training: internals, PG 19 features, HA, backup, pooling and observability." />
-    <title>PostgreSQL 19 DBA Visual Academy</title>
-    <link rel="canonical" href="https://postgrespilot.tech/" />
-    <meta property="og:type" content="website" />
-    <meta property="og:site_name" content="PostgresPilot" />
-    <meta property="og:title" content="PostgreSQL 19 DBA Visual Academy" />
-    <meta property="og:description" content="Interactive, animated PostgreSQL 19 DBA training: internals, PG 19 features, HA, backup, pooling and observability." />
-    <meta property="og:url" content="https://postgrespilot.tech/" />
-    <meta name="twitter:card" content="summary" />
   </head>
   <body>
     <div id="root"></div>
+    <noscript>
+      <main style="max-width:720px;margin:0 auto;padding:32px 16px;font-family:system-ui,sans-serif;color:#e2e8f0;background:#0b0f19">
+        <h1>PostgresPilot — PostgreSQL 19 DBA Visual Academy</h1>
+        <p>Free, interactive PostgreSQL 19 DBA training with animated diagrams, copyable psql commands and production tuning notes. Enable JavaScript to use the interactive academy.</p>
+        <h2>Part I — PostgreSQL 19 internals</h2>
+        <ol>
+          <li>Server Architecture, Memory &amp; PG 19 Auto-Scaling Async I/O</li>
+          <li>Physical Storage, MVCC &amp; PG 19 REPACK (CONCURRENTLY)</li>
+          <li>Write-Ahead Log (WAL), Checkpoints &amp; Online Checksums</li>
+          <li>Query Planner, Indexing, EXPLAIN (IO) &amp; pg_plan_advice</li>
+          <li>Concurrency, Locks, 64-Bit Multixacts &amp; Isolation Levels</li>
+          <li>Streaming Replication, WAIT FOR LSN &amp; Zero-Restart Logical Replication</li>
+          <li>Declarative Partitioning, postgres_fdw &amp; DDL Internals</li>
+          <li>Security (SCRAM/OAuth/SNI), Backup &amp; pg_upgrade</li>
+        </ol>
+        <h2>Part II — Production DBA tooling</h2>
+        <ol start="9">
+          <li>Connection Pooling &amp; Query Routing (PgBouncer &amp; Pgpool-II)</li>
+          <li>Automated High Availability &amp; Failover (Patroni + etcd + HAProxy)</li>
+          <li>Enterprise Backup &amp; Point-In-Time Recovery (pgBackRest &amp; WAL-G)</li>
+          <li>Observability, CDC &amp; Core Extensions (Prometheus/Grafana, PMM, Debezium, pgvector)</li>
+        </ol>
+      </main>
+    </noscript>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

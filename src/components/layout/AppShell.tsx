@@ -3,7 +3,6 @@ import {
   BookMarked,
   Check,
   CircleCheck,
-  Database,
   Download,
   FileCode2,
   GripVertical,
@@ -29,6 +28,7 @@ import { useStepController } from '../../hooks/useStepController';
 import { useTheme } from '../../hooks/useTheme';
 import { downloadFullWorkbook, downloadModuleCommands, downloadModuleMarkdown, downloadPrintableHtml } from '../../lib/practiceExport';
 import type { DbaModule } from '../../types/curriculum';
+import { BrandMark } from '../common/BrandMark';
 import { Pg19Badge } from '../common/Pg19Badge';
 import { StepInspector } from '../inspector/StepInspector';
 import type { FocusLevel } from '../inspector/StepInspector';
@@ -427,6 +427,7 @@ export function AppShell() {
   const mobileMainRef = useRef<HTMLElement>(null);
   const fromHistoryRef = useRef(false);
   const hasMountedRef = useRef(false);
+  const keepLandingTitleRef = useRef(window.location.hash === '');
 
   useEffect(() => {
     try {
@@ -479,7 +480,12 @@ export function AppShell() {
     }
     hasMountedRef.current = true;
     fromHistoryRef.current = false;
-    document.title = `M${String(module.number).padStart(2, '0')}·S${step + 1} ${current.title} — PG 19 DBA Visual Academy`;
+    // A visit to the bare homepage keeps index.html's SEO title until the learner first navigates.
+    if (keepLandingTitleRef.current) {
+      keepLandingTitleRef.current = false;
+    } else {
+      document.title = `M${String(module.number).padStart(2, '0')}·S${step + 1} ${current.title} — PostgresPilot`;
+    }
   }, [module, step, stageView, inspectorTab, current.title, markVisited, isPlaying]);
 
   useEffect(() => {
@@ -814,12 +820,13 @@ export function AppShell() {
           {isWideDesktop && sidebarOpen ? <PanelLeftClose className="h-5 w-5" /> : <PanelLeftOpen className="h-5 w-5" />}
         </button>
         <div className="flex min-w-0 items-center gap-2">
-          <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-emerald-500 to-cyan-500 text-[#0B0F19]">
-            <Database className="h-4.5 w-4.5" aria-hidden />
-          </span>
+          <BrandMark className="h-8 w-8" />
           <div className="min-w-0 leading-tight">
-            <p className="truncate text-sm font-bold">PostgreSQL 19 DBA Visual Academy</p>
-            <p className="hidden truncate text-[11px] text-slate-500 sm:block dark:text-slate-400">12 modules · 72 animated steps · junior to senior DBA</p>
+            <p className="truncate text-sm font-extrabold tracking-tight">
+              Postgres<span className="bg-gradient-to-r from-emerald-500 to-cyan-500 bg-clip-text text-transparent dark:from-emerald-400 dark:to-cyan-400">Pilot</span>
+              <span className="sr-only"> — PostgreSQL 19 DBA Visual Academy</span>
+            </p>
+            <p className="hidden truncate text-[11px] text-slate-500 sm:block dark:text-slate-400">PostgreSQL 19 DBA Visual Academy · 12 modules · 72 animated steps</p>
           </div>
         </div>
         <div className="flex-1" />

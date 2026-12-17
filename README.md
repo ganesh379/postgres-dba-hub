@@ -26,3 +26,10 @@ Manual deploy from a machine with the Firebase CLI: `npm run build && npx fireba
 ### Custom domain
 
 Production is served at **https://postgrespilot.tech** (connected in Firebase console → Hosting → *Add custom domain*; `www` redirects to the apex). DNS records live at the domain registrar.
+
+## Brand & SEO assets
+
+- Sources: `public/favicon.svg` (master mark), `public/logo.svg` (wordmark lockup), `brand/mark-fullbleed.svg` (opaque/maskable variant), `brand/og-image.html` (1200×630 social card).
+- Regenerate the rasters (`favicon.ico`, `apple-touch-icon.png`, `icon-192/512.png`, `icon-maskable-512.png`, `og-image.png`) after editing a source: `node brand/generate.mjs` (uses local Chrome/Edge headless; set `CHROME_PATH` if not auto-detected). The in-app header mark lives in `src/components/common/BrandMark.tsx` — keep it in sync with `favicon.svg`.
+- Crawlers: `public/robots.txt`, `public/sitemap.xml` (root URL only — hash deep links are not separate pages), `public/llms.txt`, `public/site.webmanifest`. Meta, Open Graph, Twitter card and JSON-LD (`WebSite`, `Organization`, `Course`) are in `index.html`.
+- After deploying, refresh link-preview caches with the LinkedIn Post Inspector and Facebook Sharing Debugger, and submit the sitemap in Google Search Console / Bing Webmaster Tools.
