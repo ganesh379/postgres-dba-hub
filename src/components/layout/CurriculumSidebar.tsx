@@ -63,7 +63,7 @@ export function CurriculumSidebar({ modules, activeModuleId, activeStep, visited
       <div className="space-y-2.5 border-b border-slate-200 p-3 dark:border-slate-800">
         <div className="flex items-center gap-2">
           <BookOpen className="h-4 w-4 text-cyan-600 dark:text-cyan-400" aria-hidden />
-          <h2 className="flex-1 text-sm font-bold text-slate-900 dark:text-white">Curriculum</h2>
+          <h2 className="flex-1 text-sm font-bold text-slate-900 dark:text-white">All Topics</h2>
           {onClose && (
             <button type="button" onClick={onClose} className="inline-flex h-11 w-11 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800" aria-label="Close curriculum">
               <X className="h-5 w-5" />
@@ -73,7 +73,7 @@ export function CurriculumSidebar({ modules, activeModuleId, activeStep, visited
         <div>
           <div className="mb-1 flex justify-between text-[11px] text-slate-500 dark:text-slate-400">
             <span>
-              {seenSteps} / {totalSteps} steps explored
+              {seenSteps} / {totalSteps} steps completed
             </span>
             <span className="font-semibold text-emerald-600 dark:text-emerald-400">{pct}%</span>
           </div>
@@ -90,7 +90,7 @@ export function CurriculumSidebar({ modules, activeModuleId, activeStep, visited
             type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="REPACK, io_max_workers…"
+            placeholder="Search topics, commands, settings…"
             className="h-10 w-full rounded-lg border border-slate-300 bg-white pl-8 pr-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-cyan-500 focus:outline-none focus:ring-2 focus:ring-cyan-500/30 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
           />
         </label>
@@ -106,7 +106,7 @@ export function CurriculumSidebar({ modules, activeModuleId, activeStep, visited
             }`}
           >
             <Sparkles className="h-3 w-3" aria-hidden />
-            PG 19 New only
+            Only New in PG 19
           </button>
           {(q || pg19Only) && (
             <button

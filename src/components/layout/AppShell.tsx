@@ -1,11 +1,29 @@
 import { AnimatePresence, motion } from 'framer-motion';
-import { BookMarked, CircleCheck, Database, Keyboard, LayoutGrid, Menu, Moon, PanelLeftClose, PanelLeftOpen, Sun, X } from 'lucide-react';
+import {
+  BookMarked,
+  CircleCheck,
+  Database,
+  Download,
+  FileCode2,
+  GripVertical,
+  Keyboard,
+  LayoutGrid,
+  Menu,
+  Moon,
+  PanelLeftClose,
+  PanelLeftOpen,
+  Printer,
+  Sun,
+  X,
+} from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import type { PointerEvent as ReactPointerEvent } from 'react';
 import { curriculum, findModuleBySlug, PART_META } from '../../data/curriculumIndex';
 import { useMediaQuery } from '../../hooks/useMediaQuery';
 import { useProgress } from '../../hooks/useProgress';
 import { useStepController } from '../../hooks/useStepController';
 import { useTheme } from '../../hooks/useTheme';
+import { downloadFullWorkbook, downloadModuleCommands, downloadModuleMarkdown, downloadPrintableHtml } from '../../lib/practiceExport';
 import type { DbaModule } from '../../types/curriculum';
 import { Pg19Badge } from '../common/Pg19Badge';
 import { StepInspector } from '../inspector/StepInspector';
@@ -13,9 +31,21 @@ import { AnimatedSvgStage } from '../visualizer/AnimatedSvgStage';
 import { CurriculumSidebar } from './CurriculumSidebar';
 import { DesktopStageControls, MobileBottomNav } from './StepNavControls';
 
+const SPLIT_STORAGE_KEY = 'pg19-dba-academy:split-pct';
+
 interface NavTarget {
   moduleId: string;
   entryStep: number;
+}
+
+function loadInitialSplit(): number {
+  try {
+    const raw = window.localStorage.getItem(SPLIT_STORAGE_KEY);
+    const num = raw ? Number(raw) : 55;
+    return Number.isFinite(num) && num >= 32 && num <= 76 ? num : 55;
+  } catch {
+    return 55;
+  }
 }
 
 function parseHash(hash: string): { target: NavTarget } | { unknownSlug: string } | null {
@@ -109,19 +139,29 @@ function ModulesOverviewModal({
         transition={{ duration: 0.18 }}
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center justify-between border-b border-slate-200 px-4 py-3 dark:border-slate-800">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 px-4 py-3 dark:border-slate-800">
           <div>
-            <h2 className="text-base font-bold text-slate-900 dark:text-white">All 12 Curriculum Modules</h2>
-            <p className="text-xs text-slate-500 dark:text-slate-400">72 interactive steps from PostgreSQL 19 internals to production operations</p>
+            <h2 className="text-base font-bold text-slate-900 dark:text-white">All 12 Topics</h2>
+            <p className="text-xs text-slate-500 dark:text-slate-400">72 step-by-step lessons from PostgreSQL 19 basics to production setup</p>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="inline-flex h-10 w-10 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"
-            aria-label="Close modules overview"
-          >
-            <X className="h-5 w-5" />
-          </button>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => downloadFullWorkbook(curriculum)}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-3 py-1.5 text-xs font-semibold text-emerald-700 hover:bg-emerald-500/20 dark:text-emerald-300"
+            >
+              <Download className="h-3.5 w-3.5" aria-hidden />
+              Download All 12 Labs (.md)
+            </button>
+            <button
+              type="button"
+              onClick={onClose}
+              className="inline-flex h-10 w-10 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"
+              aria-label="Close modules overview"
+            >
+              <X className="h-5 w-5" />
+            </button>
+          </div>
         </div>
         <div className="min-h-0 flex-1 space-y-5 overflow-y-auto p-4">
           {parts.map(({ part, items }) => (
@@ -142,15 +182,15 @@ function ModulesOverviewModal({
                       }}
                       className={`flex flex-col rounded-xl border p-3 text-left transition-colors ${
                         active
-                          ? 'border-cyan-500 bg-cyan-500/10'
-                          : 'border-slate-200 bg-slate-50/70 hover:border-slate-300 hover:bg-slate-100 dark:border-slate-800 dark:bg-[#111827] dark:hover:border-slate-700'
+                          ? 'border-cyan-500 bg-cyan-500/10 dark:bg-cyan-500/15'
+                          : 'border-slate-200 bg-slate-50/70 hover:border-slate-300 hover:bg-slate-100 dark:border-slate-800 dark:bg-[#111827] dark:hover:border-cyan-500/40 dark:hover:bg-slate-800/80'
                       }`}
                     >
                       <div className="mb-1.5 flex items-center justify-between gap-2">
                         <span className="font-mono text-[11px] font-bold text-cyan-700 dark:text-cyan-400">
                           Module {String(m.number).padStart(2, '0')}
                         </span>
-                        <span className="inline-flex items-center gap-1 font-mono text-[11px] text-slate-500">
+                        <span className="inline-flex items-center gap-1 font-mono text-[11px] text-slate-500 dark:text-slate-400">
                           {done && <CircleCheck className="h-3.5 w-3.5 text-emerald-500" aria-hidden />}
                           {seen}/{m.steps.length}
                         </span>
@@ -178,6 +218,124 @@ function ModulesOverviewModal({
   );
 }
 
+function PracticeDownloadModal({ module, onClose }: { module: DbaModule; onClose: () => void }) {
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onClose]);
+
+  const cardBtn =
+    'flex w-full items-start gap-3 rounded-xl border border-slate-200 bg-slate-50/80 p-3 text-left transition-colors hover:border-cyan-500/50 hover:bg-slate-100 dark:border-slate-800 dark:bg-[#111827] dark:hover:border-cyan-500/40 dark:hover:bg-slate-800/80';
+
+  return (
+    <motion.div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-3 backdrop-blur-xs"
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      exit={{ opacity: 0 }}
+      onClick={onClose}
+    >
+      <motion.div
+        role="dialog"
+        aria-modal="true"
+        aria-label="Download practice lab materials"
+        className="w-full max-w-lg overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl dark:border-slate-800 dark:bg-[#0d1322]"
+        initial={{ opacity: 0, scale: 0.96, y: 8 }}
+        animate={{ opacity: 1, scale: 1, y: 0 }}
+        exit={{ opacity: 0, scale: 0.96, y: 8 }}
+        transition={{ duration: 0.18 }}
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="flex items-center justify-between border-b border-slate-200 px-4 py-3 dark:border-slate-800">
+          <div>
+            <h2 className="text-base font-bold text-slate-900 dark:text-white">Download Practice Lab Materials</h2>
+            <p className="text-xs text-slate-500 dark:text-slate-400">
+              Module {String(module.number).padStart(2, '0')} or complete 12-module DBA workbook
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            className="inline-flex h-10 w-10 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"
+            aria-label="Close download modal"
+          >
+            <X className="h-5 w-5" />
+          </button>
+        </div>
+        <div className="space-y-2.5 p-4">
+          <button
+            type="button"
+            onClick={() => {
+              downloadModuleMarkdown(module);
+              onClose();
+            }}
+            className={cardBtn}
+          >
+            <Download className="mt-0.5 h-5 w-5 shrink-0 text-emerald-500" aria-hidden />
+            <div>
+              <p className="text-sm font-semibold text-slate-900 dark:text-white">Module {String(module.number).padStart(2, '0')} Practice Guide (.md)</p>
+              <p className="text-xs text-slate-600 dark:text-slate-400">
+                Includes junior mental model, sandbox setup, step-by-step commands, expected outputs, parameter table & FAQs.
+              </p>
+            </div>
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              downloadModuleCommands(module);
+              onClose();
+            }}
+            className={cardBtn}
+          >
+            <FileCode2 className="mt-0.5 h-5 w-5 shrink-0 text-cyan-500" aria-hidden />
+            <div>
+              <p className="text-sm font-semibold text-slate-900 dark:text-white">Runnable Commands Script (.sql)</p>
+              <p className="text-xs text-slate-600 dark:text-slate-400">
+                Cleanly commented SQL & shell commands for all 6 steps—ready to practice in psql or Docker.
+              </p>
+            </div>
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              downloadPrintableHtml(module);
+              onClose();
+            }}
+            className={cardBtn}
+          >
+            <Printer className="mt-0.5 h-5 w-5 shrink-0 text-violet-500" aria-hidden />
+            <div>
+              <p className="text-sm font-semibold text-slate-900 dark:text-white">Printable Study Sheet (.html → Print/PDF)</p>
+              <p className="text-xs text-slate-600 dark:text-slate-400">
+                Formatted offline document with a built-in Print / Save as PDF button.
+              </p>
+            </div>
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              downloadFullWorkbook(curriculum);
+              onClose();
+            }}
+            className={cardBtn}
+          >
+            <BookMarked className="mt-0.5 h-5 w-5 shrink-0 text-amber-500" aria-hidden />
+            <div>
+              <p className="text-sm font-semibold text-slate-900 dark:text-white">Complete 12-Module Workbook (.md)</p>
+              <p className="text-xs text-slate-600 dark:text-slate-400">
+                All 72 steps, internals, HA/backup labs, and PG 19 reference combined into one offline handbook.
+              </p>
+            </div>
+          </button>
+        </div>
+      </motion.div>
+    </motion.div>
+  );
+}
+
 export function AppShell() {
   const { theme, toggleTheme } = useTheme();
   const { progress, markVisited, resetProgress } = useProgress();
@@ -189,13 +347,25 @@ export function AppShell() {
   );
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [overviewOpen, setOverviewOpen] = useState(false);
+  const [downloadOpen, setDownloadOpen] = useState(false);
   const [highlightPg19, setHighlightPg19] = useState(false);
   const [inspectingNode, setInspectingNode] = useState(false);
+  const [stagePct, setStagePct] = useState(loadInitialSplit);
+  const [draggingSplit, setDraggingSplit] = useState(false);
 
+  const mainSplitRef = useRef<HTMLElement>(null);
   const desktopInspectorRef = useRef<HTMLElement>(null);
   const mobileMainRef = useRef<HTMLElement>(null);
   const fromHistoryRef = useRef(false);
   const hasMountedRef = useRef(false);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(SPLIT_STORAGE_KEY, String(Math.round(stagePct)));
+    } catch {
+      /* ignore */
+    }
+  }, [stagePct]);
 
   // Collapse inline sidebar automatically when viewport shrinks below 1100px so 768px–1099px never overlaps controls.
   useEffect(() => {
@@ -217,7 +387,7 @@ export function AppShell() {
     totalSteps: module.steps.length,
     resetKey: module.id,
     initialStep: target.entryStep,
-    paused: inspectingNode || overviewOpen,
+    paused: inspectingNode || overviewOpen || downloadOpen,
     onReachEnd,
   });
   const { step, goTo, setPlaying, isPlaying } = controller;
@@ -271,6 +441,24 @@ export function AppShell() {
     };
   }, [module.id, step, goTo, setPlaying]);
 
+  const onStartSplitDrag = useCallback((e: ReactPointerEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    setDraggingSplit(true);
+    const onMove = (ev: PointerEvent) => {
+      const rect = mainSplitRef.current?.getBoundingClientRect();
+      if (!rect || rect.width <= 0) return;
+      const pct = ((ev.clientX - rect.left) / rect.width) * 100;
+      setStagePct(Math.max(32, Math.min(76, Math.round(pct * 10) / 10)));
+    };
+    const onUp = () => {
+      setDraggingSplit(false);
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+    };
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+  }, []);
+
   const selectStep = useCallback(
     (moduleId: string, stepIndex: number) => {
       setPlaying(false);
@@ -295,6 +483,10 @@ export function AppShell() {
       highlightPg19={highlightPg19}
       onToggleHighlight={() => setHighlightPg19((v) => !v)}
       stepHasPg19={stepHasPg19}
+      module={module}
+      stepIndex={step}
+      isStageExpanded={stagePct >= 70}
+      onToggleExpandStage={() => setStagePct((p) => (p >= 70 ? 55 : 74))}
       onInspectChange={setInspectingNode}
     />
   );
@@ -329,7 +521,20 @@ export function AppShell() {
       title="All 12 modules"
     >
       <LayoutGrid className="h-4.5 w-4.5" aria-hidden />
-      <span className="hidden md:inline">All Modules</span>
+      <span className="hidden md:inline">All 12 Topics</span>
+    </button>
+  );
+
+  const downloadButton = (
+    <button
+      type="button"
+      onClick={() => setDownloadOpen(true)}
+      className="inline-flex h-11 items-center justify-center gap-1.5 rounded-lg px-2.5 text-xs font-semibold text-emerald-700 hover:bg-emerald-500/10 dark:text-emerald-300 dark:hover:bg-emerald-500/15"
+      aria-label="Download practice lab materials"
+      title="Download practice guides & scripts"
+    >
+      <Download className="h-4.5 w-4.5" aria-hidden />
+      <span className="hidden lg:inline">Download Labs</span>
     </button>
   );
 
@@ -349,16 +554,18 @@ export function AppShell() {
     </div>
   );
 
-  const overviewModal = (
+  const modals = (
     <AnimatePresence>
       {overviewOpen && (
         <ModulesOverviewModal
+          key="overview"
           activeModuleId={module.id}
           visited={progress.visited}
           onSelect={selectStep}
           onClose={() => setOverviewOpen(false)}
         />
       )}
+      {downloadOpen && <PracticeDownloadModal key="download" module={module} onClose={() => setDownloadOpen(false)} />}
     </AnimatePresence>
   );
 
@@ -368,7 +575,7 @@ export function AppShell() {
         {unknownBanner}
         {/* Sticky, non-scrolling 42dvh stage */}
         <section className="sticky top-0 z-10 flex h-[42dvh] shrink-0 flex-col border-b border-slate-200 dark:border-slate-800" {...controller.swipeHandlers} aria-label="Interactive diagram">
-          <div className="flex h-11 shrink-0 items-center gap-1 bg-white/90 px-1 backdrop-blur dark:bg-[#0B0F19]/90">
+          <div className="flex h-11 shrink-0 items-center gap-0.5 bg-white/90 px-1 backdrop-blur dark:bg-[#0B0F19]/90">
             <button
               type="button"
               onClick={() => setDrawerOpen(true)}
@@ -384,6 +591,7 @@ export function AppShell() {
               </p>
               <p className="truncate text-[13px] font-semibold leading-tight">{current.title}</p>
             </div>
+            {downloadButton}
             {overviewButton}
             {themeButton}
           </div>
@@ -433,13 +641,13 @@ export function AppShell() {
             </>
           )}
         </AnimatePresence>
-        {overviewModal}
+        {modals}
       </div>
     );
   }
 
   return (
-    <div className="flex h-screen w-full flex-col overflow-hidden bg-slate-50 text-slate-900 dark:bg-[#0B0F19] dark:text-slate-100">
+    <div className={`flex h-screen w-full flex-col overflow-hidden bg-slate-50 text-slate-900 dark:bg-[#0B0F19] dark:text-slate-100 ${draggingSplit ? 'select-none' : ''}`}>
       <header className="flex h-14 shrink-0 items-center gap-2 border-b border-slate-200 bg-white px-2 dark:border-slate-800 dark:bg-[#0d1322]">
         <button
           type="button"
@@ -456,17 +664,18 @@ export function AppShell() {
           </span>
           <div className="min-w-0 leading-tight">
             <p className="truncate text-sm font-bold">PostgreSQL 19 DBA Visual Academy</p>
-            <p className="hidden truncate text-[11px] text-slate-500 sm:block dark:text-slate-400">12 modules · 72 animated steps · internals to production ecosystem</p>
+            <p className="hidden truncate text-[11px] text-slate-500 sm:block dark:text-slate-400">12 modules · 72 animated steps · junior to senior DBA</p>
           </div>
         </div>
         <div className="flex-1" />
-        <span className="hidden items-center gap-1.5 text-[11px] text-slate-500 lg:inline-flex dark:text-slate-400">
+        <span className="hidden items-center gap-1.5 text-[11px] text-slate-500 xl:inline-flex dark:text-slate-400">
           <Keyboard className="h-3.5 w-3.5" aria-hidden />
           <kbd className="rounded border border-slate-300 px-1 font-mono dark:border-slate-700">←</kbd>
           <kbd className="rounded border border-slate-300 px-1 font-mono dark:border-slate-700">→</kbd> steps
           <kbd className="rounded border border-slate-300 px-1 font-mono dark:border-slate-700">Space</kbd> play
         </span>
-        <Pg19Badge className="hidden xl:inline-flex" />
+        <Pg19Badge className="hidden 2xl:inline-flex" />
+        {downloadButton}
         {overviewButton}
         {themeButton}
       </header>
@@ -485,8 +694,8 @@ export function AppShell() {
           </aside>
         )}
 
-        <main className="flex min-w-0 flex-1">
-          <section className="flex w-[55%] min-w-0 flex-col">
+        <main ref={mainSplitRef} className="flex min-w-0 flex-1">
+          <section className="flex min-w-0 flex-col" style={{ width: `${stagePct}%` }}>
             <div className="border-b border-slate-200 bg-white px-4 py-3 dark:border-slate-800 dark:bg-[#0d1322]">
               <ModuleHeader module={module} />
             </div>
@@ -498,7 +707,41 @@ export function AppShell() {
               onNextModule={goNextModule}
             />
           </section>
-          <section ref={desktopInspectorRef} className="w-[45%] min-w-0 overflow-y-auto border-l border-slate-200 p-4 dark:border-slate-800" aria-label="Step walkthrough">
+
+          {/* Draggable partition handle (double-click to reset to 55/45) */}
+          <div
+            role="separator"
+            tabIndex={0}
+            aria-orientation="vertical"
+            aria-label="Resize diagram and walkthrough panels (double-click to reset)"
+            aria-valuemin={32}
+            aria-valuemax={76}
+            aria-valuenow={Math.round(stagePct)}
+            title="Drag to resize diagram vs. walkthrough (double-click to reset 55/45)"
+            onPointerDown={onStartSplitDrag}
+            onDoubleClick={() => setStagePct(55)}
+            onKeyDown={(e) => {
+              if (e.key === 'ArrowLeft') {
+                e.preventDefault();
+                setStagePct((p) => Math.max(32, p - 4));
+              } else if (e.key === 'ArrowRight') {
+                e.preventDefault();
+                setStagePct((p) => Math.min(76, p + 4));
+              } else if (e.key === 'Home') {
+                e.preventDefault();
+                setStagePct(55);
+              }
+            }}
+            className={`group relative flex w-2.5 shrink-0 cursor-col-resize items-center justify-center border-x border-slate-200 bg-slate-100/80 transition-colors hover:bg-cyan-500/20 focus:outline-none dark:border-slate-800 dark:bg-[#090e1a] dark:hover:bg-cyan-500/20 ${
+              draggingSplit ? 'bg-cyan-500/30' : ''
+            }`}
+          >
+            <span className="flex h-10 w-4 items-center justify-center rounded-full border border-slate-300 bg-white text-slate-400 shadow-xs transition-colors group-hover:border-cyan-400 group-hover:text-cyan-500 dark:border-slate-700 dark:bg-[#111827] dark:text-slate-500">
+              <GripVertical className="h-3.5 w-3.5" aria-hidden />
+            </span>
+          </div>
+
+          <section ref={desktopInspectorRef} className="min-w-0 flex-1 overflow-y-auto p-4" aria-label="Step walkthrough">
             <StepInspector module={module} stepIndex={step} direction={controller.direction} onSelectStep={(i) => selectStep(module.id, i)} />
           </section>
         </main>
@@ -532,7 +775,7 @@ export function AppShell() {
           </>
         )}
       </AnimatePresence>
-      {overviewModal}
+      {modals}
     </div>
   );
 }

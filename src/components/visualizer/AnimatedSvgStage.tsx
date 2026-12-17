@@ -1,7 +1,9 @@
 import { AnimatePresence, motion } from 'framer-motion';
-import { MousePointerClick, Sparkles, X } from 'lucide-react';
-import { memo, useEffect, useId, useMemo, useState } from 'react';
-import type { AnimatedPacket, StepDiagram, SvgCallout, SvgNode } from '../../types/curriculum';
+import { GitBranch, Layers, Maximize2, Minimize2, MousePointerClick, Sparkles, Workflow, X, ZoomIn, ZoomOut } from 'lucide-react';
+import { memo, useEffect, useId, useMemo, useRef, useState } from 'react';
+import type { PointerEvent as ReactPointerEvent } from 'react';
+import type { AnimatedPacket, DbaModule, StepDiagram, SvgCallout, SvgNode } from '../../types/curriculum';
+import { EXTRA_FLOWS, buildModuleLifecycleDiagram } from '../../data/extraFlows';
 import {
   CALLOUT_COLORS,
   CELL_COLORS,
@@ -13,6 +15,7 @@ import {
   wrapText,
 } from '../../lib/palette';
 import type { StageTheme, ThemeMode } from '../../lib/palette';
+import { ProcessFlowchartView } from './ProcessFlowchartView';
 
 const VB_W = 800;
 const VB_H = 450;
@@ -25,7 +28,13 @@ export interface AnimatedSvgStageProps {
   highlightPg19: boolean;
   onToggleHighlight: () => void;
   stepHasPg19: boolean;
-  /** Notifies parent when a node inspection tooltip opens/closes (e.g. to pause auto-play). */
+  /** Current module & step index for extra topic flows and step-by-step process flowchart. */
+  module?: DbaModule;
+  stepIndex?: number;
+  /** Desktop expand-diagram toggle (widens stage partition). */
+  isStageExpanded?: boolean;
+  onToggleExpandStage?: () => void;
+  /** Notifies parent when a node inspection tooltip is pinned (e.g. to pause auto-play). */
   onInspectChange?: (inspecting: boolean) => void;
 }
 
@@ -185,12 +194,13 @@ interface NodeViewProps {
   dimmed: boolean;
   glow: boolean;
   selected: boolean;
+  hovered: boolean;
   glowFilter: string;
   onSelect: (id: string) => void;
   onHover: (id: string | null) => void;
 }
 
-const NodeView = memo(function NodeView({ node, theme, mode, dimmed, glow, selected, glowFilter, onSelect, onHover }: NodeViewProps) {
+const NodeView = memo(function NodeView({ node, theme, mode, dimmed, glow, selected, hovered, glowFilter, onSelect, onHover }: NodeViewProps) {
   const color = STATE_COLORS[node.state];
   const { w, h } = node;
   const pulsing = node.state === 'active' || node.state === 'failed' || node.state === 'locked' || node.state === 'primary';
@@ -220,9 +230,9 @@ const NodeView = memo(function NodeView({ node, theme, mode, dimmed, glow, selec
   return (
     <motion.g
       initial={{ x: node.x, y: node.y, opacity: 0, scale: 0.7 }}
-      animate={{ x: node.x, y: node.y, opacity: dimmed ? dimOpacity : 1, scale: 1 }}
+      animate={{ x: node.x, y: node.y, opacity: dimmed ? dimOpacity : 1, scale: hovered && !selected ? 1.03 : 1 }}
       exit={{ opacity: 0, scale: 0.7 }}
-      transition={{ type: 'spring', stiffness: 140, damping: 20 }}
+      transition={{ type: 'spring', stiffness: 160, damping: 20 }}
       style={{ cursor: 'pointer' }}
       role="button"
       tabIndex={0}
@@ -262,10 +272,10 @@ const NodeView = memo(function NodeView({ node, theme, mode, dimmed, glow, selec
       </g>
       <NodeShape
         node={node}
-        fill={hexToRgba(color, node.state === 'idle' ? 0.08 : 0.16)}
-        stroke={selected ? (mode === 'dark' ? '#ffffff' : '#0f172a') : color}
+        fill={hexToRgba(color, hovered ? 0.22 : node.state === 'idle' ? 0.08 : 0.16)}
+        stroke={selected || hovered ? (mode === 'dark' ? '#ffffff' : '#0f172a') : color}
         dashed={node.state === 'shadow'}
-        strokeWidth={selected ? 2.6 : 1.8}
+        strokeWidth={selected ? 2.6 : hovered ? 2.2 : 1.8}
       />
       <text
         x={0}
@@ -363,23 +373,36 @@ function PacketView({
   }, [packet, nodeMap, pairSet]);
 
   const flight = { duration: packet.duration, delay: packet.delay, repeat: Infinity, repeatDelay: 0.7, ease: 'easeInOut' as const };
+  const trailFlight = { duration: packet.duration, delay: packet.delay + 0.07, repeat: Infinity, repeatDelay: 0.7, ease: 'easeInOut' as const };
+
   return (
-    <motion.g
-      initial={{ x: xs[0], y: ys[0], opacity: 0 }}
-      animate={{ x: xs, y: ys, opacity: dimmed ? [0, 0.16, 0.16, 0] : [0, 1, 1, 0] }}
-      transition={{ x: flight, y: flight, opacity: { ...flight, ease: 'linear', times: [0, 0.16, 0.84, 1] } }}
-      style={{ pointerEvents: 'none' }}
-    >
-      <circle r={11} fill={color} opacity={0.18} />
-      <circle r={6} fill={color} filter={glowFilter} />
-      <circle r={2.4} fill="#ffffff" opacity={0.92} />
-      <g transform="translate(0,-15)">
-        <rect x={-labelW / 2} y={-7.5} width={labelW} height={13} rx={6.5} fill="#0B0F19" stroke={color} strokeWidth={1} opacity={0.94} />
-        <text x={0} y={2.3} textAnchor="middle" style={{ fill: color, fontSize: 8.2, fontWeight: 700, fontFamily: 'JetBrains Mono, ui-monospace, monospace' }}>
-          {packet.label}
-        </text>
-      </g>
-    </motion.g>
+    <>
+      {/* subtle comet trail dot */}
+      <motion.g
+        initial={{ x: xs[0], y: ys[0], opacity: 0 }}
+        animate={{ x: xs, y: ys, opacity: dimmed ? [0, 0.08, 0.08, 0] : [0, 0.45, 0.45, 0] }}
+        transition={{ x: trailFlight, y: trailFlight, opacity: { ...trailFlight, ease: 'linear', times: [0, 0.16, 0.84, 1] } }}
+        style={{ pointerEvents: 'none' }}
+      >
+        <circle r={4.2} fill={color} />
+      </motion.g>
+      <motion.g
+        initial={{ x: xs[0], y: ys[0], opacity: 0 }}
+        animate={{ x: xs, y: ys, opacity: dimmed ? [0, 0.16, 0.16, 0] : [0, 1, 1, 0] }}
+        transition={{ x: flight, y: flight, opacity: { ...flight, ease: 'linear', times: [0, 0.16, 0.84, 1] } }}
+        style={{ pointerEvents: 'none' }}
+      >
+        <circle r={11} fill={color} opacity={0.18} />
+        <circle r={6} fill={color} filter={glowFilter} />
+        <circle r={2.4} fill="#ffffff" opacity={0.92} />
+        <g transform="translate(0,-15)">
+          <rect x={-labelW / 2} y={-7.5} width={labelW} height={13} rx={6.5} fill="#0B0F19" stroke={color} strokeWidth={1} opacity={0.94} />
+          <text x={0} y={2.3} textAnchor="middle" style={{ fill: color, fontSize: 8.2, fontWeight: 700, fontFamily: 'JetBrains Mono, ui-monospace, monospace' }}>
+            {packet.label}
+          </text>
+        </g>
+      </motion.g>
+    </>
   );
 }
 
@@ -422,16 +445,18 @@ function Tooltip({
   node,
   theme,
   shadowFilter,
+  pinned,
   onClose,
 }: {
   node: SvgNode;
   theme: StageTheme;
   shadowFilter: string;
+  pinned: boolean;
   onClose: () => void;
 }) {
-  const w = 272;
+  const w = 278;
   const lines = wrapText(node.tooltip, 44);
-  const h = 48 + lines.length * 13.5;
+  const h = 58 + lines.length * 13.5;
   const right = node.x < VB_W / 2;
   const x = Math.min(Math.max(right ? node.x + node.w / 2 + 12 : node.x - node.w / 2 - 12 - w, 8), VB_W - w - 8);
   const y = Math.min(Math.max(node.y - h / 2, 8), VB_H - h - 8);
@@ -441,48 +466,56 @@ function Tooltip({
       initial={{ opacity: 0, scale: 0.94 }}
       animate={{ opacity: 1, scale: 1 }}
       exit={{ opacity: 0, scale: 0.94 }}
-      transition={{ duration: 0.18 }}
+      transition={{ duration: 0.16 }}
       onClick={(e) => e.stopPropagation()}
       filter={shadowFilter}
+      style={{ pointerEvents: pinned ? 'auto' : 'none' }}
     >
       <rect x={x} y={y} width={w} height={h} rx={10} style={{ fill: theme.panel }} stroke={color} strokeWidth={1.6} opacity={1} />
       <circle cx={x + 14} cy={y + 18} r={4} fill={color} />
       <text x={x + 24} y={y + 22} style={{ fill: theme.text, fontSize: 12, fontWeight: 700 }}>
         {node.label}
       </text>
-      <text x={x + w - 30} y={y + 22} textAnchor="end" style={{ fill: color, fontSize: 9, fontWeight: 800, letterSpacing: 0.6 }}>
+      <text x={x + w - (pinned ? 30 : 12)} y={y + 22} textAnchor="end" style={{ fill: color, fontSize: 9, fontWeight: 800, letterSpacing: 0.6 }}>
         {STATE_LABELS[node.state]}
         {node.isPg19 ? ' · PG 19' : ''}
       </text>
-      <g
-        transform={`translate(${x + w - 16}, ${y + 18})`}
-        role="button"
-        tabIndex={0}
-        aria-label="Close node details"
-        style={{ cursor: 'pointer' }}
-        onClick={(e) => {
-          e.stopPropagation();
-          onClose();
-        }}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter' || e.key === ' ') {
-            e.preventDefault();
+      {pinned && (
+        <g
+          transform={`translate(${x + w - 16}, ${y + 18})`}
+          role="button"
+          tabIndex={0}
+          aria-label="Close node details"
+          style={{ cursor: 'pointer' }}
+          onClick={(e) => {
             e.stopPropagation();
             onClose();
-          }
-        }}
-      >
-        <circle r={9} fill={hexToRgba(theme.subtext, 0.18)} />
-        <path d="M -3 -3 L 3 3 M 3 -3 L -3 3" stroke={theme.text} strokeWidth={1.6} strokeLinecap="round" />
-      </g>
+          }}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault();
+              e.stopPropagation();
+              onClose();
+            }
+          }}
+        >
+          <circle r={9} fill={hexToRgba(theme.subtext, 0.18)} />
+          <path d="M -3 -3 L 3 3 M 3 -3 L -3 3" stroke={theme.text} strokeWidth={1.6} strokeLinecap="round" />
+        </g>
+      )}
       {lines.map((line, i) => (
         <text key={i} x={x + 12} y={y + 42 + i * 13.5} style={{ fill: theme.subtext, fontSize: 10.5 }}>
           {line}
         </text>
       ))}
+      <text x={x + 12} y={y + h - 10} style={{ fill: color, fontSize: 8.5, fontWeight: 700, letterSpacing: 0.5 }}>
+        {pinned ? 'PINNED · click × or Esc to close' : 'HOVER PREVIEW · click box to keep open'}
+      </text>
     </motion.g>
   );
 }
+
+type StageViewMode = 'diagram' | 'process' | 'lifecycle' | `extra:${string}`;
 
 export function AnimatedSvgStage({
   diagram,
@@ -491,6 +524,10 @@ export function AnimatedSvgStage({
   highlightPg19,
   onToggleHighlight,
   stepHasPg19,
+  module,
+  stepIndex = 0,
+  isStageExpanded,
+  onToggleExpandStage,
   onInspectChange,
 }: AnimatedSvgStageProps) {
   const theme = STAGE_THEMES[mode];
@@ -499,13 +536,26 @@ export function AnimatedSvgStage({
   const glowId = `glow-${uid}`;
   const shadowId = `shadow-${uid}`;
   const gridId = `grid-${uid}`;
+
+  const [viewMode, setViewMode] = useState<StageViewMode>('diagram');
   const [selected, setSelected] = useState<string | null>(null);
   const [hovered, setHovered] = useState<string | null>(null);
+  const [zoom, setZoom] = useState(1);
+  const [pan, setPan] = useState({ x: 0, y: 0 });
+  const dragRef = useRef<{ x: number; y: number; px: number; py: number } | null>(null);
+
   const [prevKey, setPrevKey] = useState(stepKey);
+  const [prevModId, setPrevModId] = useState(module?.id);
+  if (prevModId !== module?.id) {
+    setPrevModId(module?.id);
+    if (viewMode.startsWith('extra:')) setViewMode('diagram');
+  }
   if (prevKey !== stepKey) {
     setPrevKey(stepKey);
     setSelected(null);
     setHovered(null);
+    setZoom(1);
+    setPan({ x: 0, y: 0 });
   }
 
   useEffect(() => {
@@ -521,203 +571,354 @@ export function AnimatedSvgStage({
     return () => window.removeEventListener('keydown', onKey);
   }, [selected]);
 
-  const nodeMap = useMemo(() => new Map(diagram.nodes.map((n) => [n.id, n] as const)), [diagram.nodes]);
-  const pairSet = useMemo(() => new Set(diagram.edges.map((e) => `${e.from}|${e.to}`)), [diagram.edges]);
-  const selectedNode = selected ? nodeMap.get(selected) ?? null : null;
+  const extraFlows = useMemo(() => (module ? EXTRA_FLOWS[module.id] ?? [] : []), [module]);
+  const lifecycleDiagram = useMemo(() => (module ? buildModuleLifecycleDiagram(module) : null), [module]);
+
+  const activeDiagram = useMemo(() => {
+    if (viewMode === 'lifecycle' && lifecycleDiagram) return lifecycleDiagram;
+    if (viewMode.startsWith('extra:')) {
+      const id = viewMode.slice('extra:'.length);
+      const found = extraFlows.find((f) => f.id === id);
+      if (found) return found.diagram;
+    }
+    return diagram;
+  }, [viewMode, lifecycleDiagram, extraFlows, diagram]);
+
+  const activeFlowKey = `${stepKey}-${viewMode}`;
+  const nodeMap = useMemo(() => new Map(activeDiagram.nodes.map((n) => [n.id, n] as const)), [activeDiagram.nodes]);
+  const pairSet = useMemo(() => new Set(activeDiagram.edges.map((e) => `${e.from}|${e.to}`)), [activeDiagram.edges]);
+
+  // Show tooltip on BOTH hover and click; click pins it open
+  const tooltipNodeId = selected ?? hovered;
+  const tooltipNode = tooltipNodeId ? nodeMap.get(tooltipNodeId) ?? null : null;
+  const isPinned = Boolean(selected && tooltipNode?.id === selected);
   const focusId = selected ?? hovered;
+
   const connectedIds = useMemo(() => {
     if (!focusId) return null;
     const ids = new Set<string>([focusId]);
-    for (const e of diagram.edges) {
+    for (const e of activeDiagram.edges) {
       if (e.from === focusId) ids.add(e.to);
       if (e.to === focusId) ids.add(e.from);
     }
-    for (const p of diagram.packets) {
+    for (const p of activeDiagram.packets) {
       if (p.from === focusId && p.to) ids.add(p.to);
       if (p.to === focusId && p.from) ids.add(p.from);
     }
     return ids;
-  }, [focusId, diagram.edges, diagram.packets]);
+  }, [focusId, activeDiagram.edges, activeDiagram.packets]);
 
   const tones = Object.keys(EDGE_COLORS) as (keyof typeof EDGE_COLORS)[];
+  const currentStep = module?.steps[stepIndex];
+
+  const onPointerDownSvg = (e: ReactPointerEvent<SVGSVGElement>) => {
+    if (zoom <= 1) return;
+    dragRef.current = { x: e.clientX, y: e.clientY, px: pan.x, py: pan.y };
+  };
+  const onPointerMoveSvg = (e: ReactPointerEvent<SVGSVGElement>) => {
+    const d = dragRef.current;
+    if (!d) return;
+    const dx = ((e.clientX - d.x) / zoom) * 1.1;
+    const dy = ((e.clientY - d.y) / zoom) * 1.1;
+    setPan({
+      x: Math.max(-220, Math.min(220, d.px + dx)),
+      y: Math.max(-140, Math.min(140, d.py + dy)),
+    });
+  };
+  const onPointerUpSvg = () => {
+    dragRef.current = null;
+  };
+
+  const tabBtn = (active: boolean) =>
+    `inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold transition-colors ${
+      active
+        ? 'bg-cyan-500 text-cyan-950'
+        : 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800'
+    }`;
 
   return (
     <div className="flex h-full w-full flex-col overflow-hidden" style={{ background: theme.bg }}>
-      {/* Slim dedicated utility bar so stage controls never collide with diagram callouts */}
-      <div className="flex h-9 shrink-0 items-center justify-between gap-2 border-b border-slate-200/80 bg-white/75 px-2.5 backdrop-blur dark:border-slate-800/80 dark:bg-[#0d1322]/80">
-        <button
-          type="button"
-          onClick={onToggleHighlight}
-          aria-pressed={highlightPg19}
-          className={`relative inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-semibold transition-colors before:absolute before:-inset-y-2 before:inset-x-0 before:content-[''] md:text-xs ${
-            highlightPg19
-              ? 'border-emerald-400 bg-emerald-500/90 text-emerald-950'
-              : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800'
-          }`}
-        >
-          <Sparkles className="h-3.5 w-3.5 shrink-0" aria-hidden />
-          <span className="whitespace-nowrap">
-            <span className="hidden min-[400px]:inline">Highlight </span>PG 19 Changes
-          </span>
-          {!stepHasPg19 && highlightPg19 && <span className="opacity-70">(none here)</span>}
-        </button>
+      {/* Row 1: Flow View Switcher (Architecture / Step Flowchart / Extra Topic Flow / Module Journey) */}
+      {module && (
+        <div className="flex h-9 shrink-0 items-center gap-1 overflow-x-auto border-b border-slate-200/80 bg-slate-50/90 px-2 dark:border-slate-800/80 dark:bg-[#090e1a]">
+          <button type="button" onClick={() => setViewMode('diagram')} className={tabBtn(viewMode === 'diagram')}>
+            <Layers className="h-3.5 w-3.5" aria-hidden />
+            Diagram View
+          </button>
+          <button type="button" onClick={() => setViewMode('process')} className={tabBtn(viewMode === 'process')}>
+            <Workflow className="h-3.5 w-3.5" aria-hidden />
+            Step Flowchart
+          </button>
+          {extraFlows.map((ef) => (
+            <button
+              key={ef.id}
+              type="button"
+              onClick={() => setViewMode(`extra:${ef.id}`)}
+              className={tabBtn(viewMode === `extra:${ef.id}`)}
+              title={ef.subtitle}
+            >
+              <Sparkles className="h-3.5 w-3.5" aria-hidden />
+              <span className="max-w-[180px] truncate">{ef.title}</span>
+            </button>
+          ))}
+          <button type="button" onClick={() => setViewMode('lifecycle')} className={tabBtn(viewMode === 'lifecycle')}>
+            <GitBranch className="h-3.5 w-3.5" aria-hidden />
+            All 6 Steps Overview
+          </button>
+        </div>
+      )}
 
-        {selectedNode ? (
+      {/* Row 2: Highlight PG 19 + Hover/Pin Hint + Zoom & Expand Partition */}
+      {viewMode !== 'process' && (
+        <div className="flex h-9 shrink-0 items-center justify-between gap-2 border-b border-slate-200/80 bg-white/75 px-2.5 backdrop-blur dark:border-slate-800/80 dark:bg-[#0d1322]/80">
           <button
             type="button"
-            onClick={() => setSelected(null)}
-            className="relative inline-flex items-center gap-1 rounded-full border border-cyan-500/40 bg-cyan-500/10 px-2.5 py-1 text-[11px] font-medium text-cyan-800 hover:bg-cyan-500/20 before:absolute before:-inset-y-2 before:inset-x-0 before:content-[''] dark:text-cyan-300"
+            onClick={onToggleHighlight}
+            aria-pressed={highlightPg19}
+            className={`relative inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-semibold transition-colors before:absolute before:-inset-y-2 before:inset-x-0 before:content-[''] md:text-xs ${
+              highlightPg19
+                ? 'border-emerald-400 bg-emerald-500/90 text-emerald-950'
+                : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800'
+            }`}
           >
-            <span className="max-w-[160px] truncate">Focused: {selectedNode.label}</span>
-            <X className="h-3 w-3 shrink-0" aria-hidden />
+            <Sparkles className="h-3.5 w-3.5 shrink-0" aria-hidden />
+            <span className="whitespace-nowrap">
+              <span className="hidden min-[400px]:inline">Show New in </span>PG 19
+            </span>
+            {!stepHasPg19 && highlightPg19 && <span className="opacity-70">(none here)</span>}
           </button>
-        ) : (
-          <span className="inline-flex items-center gap-1 text-[11px] text-slate-500 dark:text-slate-400">
-            <MousePointerClick className="h-3.5 w-3.5 shrink-0" aria-hidden />
-            <span className="hidden sm:inline">Tap a node to inspect & trace flows</span>
-            <span className="sm:hidden">Tap node</span>
-          </span>
-        )}
-      </div>
 
-      <div className="relative min-h-0 flex-1 overflow-hidden">
-        <svg
-          viewBox={`0 0 ${VB_W} ${VB_H}`}
-          preserveAspectRatio="xMidYMid meet"
-          className="block h-full w-full select-none"
-          role="group"
-          aria-label="Animated PostgreSQL architecture diagram"
-          onClick={() => setSelected(null)}
-        >
-          <defs>
-            <pattern id={gridId} width="25" height="25" patternUnits="userSpaceOnUse">
-              <path d="M 25 0 L 0 0 0 25" fill="none" stroke={theme.grid} strokeWidth="0.7" />
-            </pattern>
-            <filter id={glowId} x="-50%" y="-50%" width="200%" height="200%">
-              <feGaussianBlur stdDeviation="3.5" result="blur" />
-              <feMerge>
-                <feMergeNode in="blur" />
-                <feMergeNode in="SourceGraphic" />
-              </feMerge>
-            </filter>
-            <filter id={shadowId} x="-20%" y="-20%" width="140%" height="140%">
-              <feDropShadow dx="0" dy="6" stdDeviation="6" floodColor="#000000" floodOpacity={mode === 'dark' ? 0.55 : 0.18} />
-            </filter>
-            {tones.map((t) => (
-              <marker key={t} id={`arrow-${t}-${uid}`} viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
-                <path d="M 0 0 L 10 5 L 0 10 z" fill={EDGE_COLORS[t]} />
-              </marker>
-            ))}
-          </defs>
-          <rect x={0} y={0} width={VB_W} height={VB_H} fill={`url(#${gridId})`} />
+          <div className="flex items-center gap-1.5">
+            {selected && tooltipNode ? (
+              <button
+                type="button"
+                onClick={() => setSelected(null)}
+                className="relative inline-flex items-center gap-1 rounded-full border border-cyan-500/40 bg-cyan-500/10 px-2 py-0.5 text-[11px] font-medium text-cyan-800 hover:bg-cyan-500/20 before:absolute before:-inset-y-2 before:inset-x-0 before:content-[''] dark:text-cyan-300"
+              >
+                <span className="max-w-[120px] truncate">{tooltipNode.label}</span>
+                <X className="h-3 w-3 shrink-0" aria-hidden />
+              </button>
+            ) : (
+              <span className="hidden items-center gap-1 text-[11px] text-slate-500 lg:inline-flex dark:text-slate-400">
+                <MousePointerClick className="h-3.5 w-3.5 shrink-0" aria-hidden />
+                Hover or click any box for info
+              </span>
+            )}
 
-          {/* edges */}
-          <g>
-            <AnimatePresence>
-              {diagram.edges.map((e) => {
-                const a = nodeMap.get(e.from);
-                const b = nodeMap.get(e.to);
-                if (!a || !b) return null;
-                const geo = edgeGeometry(a, b, pairSet.has(`${e.to}|${e.from}`));
-                const tone = e.tone ?? 'neutral';
-                const color = EDGE_COLORS[tone];
-                const pgDim = highlightPg19 && !e.isPg19;
-                const focusDim = focusId ? !(e.from === focusId || e.to === focusId) : false;
-                const dim = pgDim || focusDim;
-                const highlighted = Boolean(focusId && (e.from === focusId || e.to === focusId)) || (highlightPg19 && Boolean(e.isPg19));
-                const dash = e.animated ? '7 6' : e.dashed ? '4 5' : undefined;
-                return (
-                  <motion.g key={e.id} initial={{ opacity: 0 }} animate={{ opacity: dim ? (mode === 'light' ? 0.2 : 0.12) : 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.35 }}>
-                    <motion.path
-                      initial={false}
-                      animate={{ d: geo.d, strokeDashoffset: e.animated ? [0, -26] : 0 }}
-                      transition={{
-                        d: { type: 'spring', stiffness: 140, damping: 20 },
-                        strokeDashoffset: e.animated ? { duration: 1, repeat: Infinity, ease: 'linear' } : { duration: 0 },
-                      }}
-                      fill="none"
-                      stroke={color}
-                      strokeWidth={highlighted ? 2.6 : 1.7}
-                      strokeDasharray={dash}
-                      markerEnd={`url(#arrow-${tone}-${uid})`}
-                      filter={highlighted ? `url(#${glowId})` : undefined}
-                    />
-                    {e.label && (
-                      <motion.g initial={false} animate={{ x: geo.labelX, y: geo.labelY }} transition={{ type: 'spring', stiffness: 140, damping: 20 }}>
-                        <rect x={-(e.label.length * 5.2 + 10) / 2} y={-8} width={e.label.length * 5.2 + 10} height={15} rx={4} style={{ fill: theme.bg }} opacity={0.94} stroke={hexToRgba(color, 0.5)} strokeWidth={0.8} />
-                        <text x={0} y={3} textAnchor="middle" style={{ fill: color, fontSize: 9, fontWeight: 600, fontFamily: 'JetBrains Mono, ui-monospace, monospace' }}>
-                          {e.label}
-                        </text>
-                      </motion.g>
-                    )}
-                  </motion.g>
-                );
-              })}
-            </AnimatePresence>
-          </g>
+            <div className="hidden items-center gap-0.5 rounded-lg border border-slate-200 bg-slate-50 px-1 py-0.5 sm:inline-flex dark:border-slate-700 dark:bg-slate-900">
+              <button
+                type="button"
+                onClick={() => {
+                  const next = Math.max(1, Math.round((zoom - 0.2) * 10) / 10);
+                  setZoom(next);
+                  if (next === 1) setPan({ x: 0, y: 0 });
+                }}
+                disabled={zoom <= 1}
+                className="rounded p-1 text-slate-600 hover:bg-slate-200 disabled:opacity-35 dark:text-slate-300 dark:hover:bg-slate-800"
+                aria-label="Zoom out diagram"
+              >
+                <ZoomOut className="h-3.5 w-3.5" />
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setZoom(1);
+                  setPan({ x: 0, y: 0 });
+                }}
+                className="px-1 font-mono text-[10px] font-semibold text-slate-600 hover:text-cyan-500 dark:text-slate-300"
+                title="Reset zoom"
+              >
+                {Math.round(zoom * 100)}%
+              </button>
+              <button
+                type="button"
+                onClick={() => setZoom((z) => Math.min(1.8, Math.round((z + 0.2) * 10) / 10))}
+                disabled={zoom >= 1.8}
+                className="rounded p-1 text-slate-600 hover:bg-slate-200 disabled:opacity-35 dark:text-slate-300 dark:hover:bg-slate-800"
+                aria-label="Zoom in diagram"
+              >
+                <ZoomIn className="h-3.5 w-3.5" />
+              </button>
+            </div>
 
-          {/* nodes */}
-          <g>
-            <AnimatePresence>
-              {diagram.nodes.map((n) => {
-                const pgDim = highlightPg19 && !n.isPg19;
-                const focusDim = connectedIds ? !connectedIds.has(n.id) : false;
-                return (
-                  <NodeView
-                    key={n.id}
-                    node={n}
-                    theme={theme}
-                    mode={mode}
-                    dimmed={pgDim || focusDim}
-                    glow={(highlightPg19 && Boolean(n.isPg19)) || selected === n.id || hovered === n.id}
-                    selected={selected === n.id}
-                    glowFilter={`url(#${glowId})`}
-                    onSelect={(id) => setSelected((cur) => (cur === id ? null : id))}
-                    onHover={setHovered}
-                  />
-                );
-              })}
-            </AnimatePresence>
-          </g>
+            {onToggleExpandStage && (
+              <button
+                type="button"
+                onClick={onToggleExpandStage}
+                className="hidden items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-100 md:inline-flex dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+                aria-label={isStageExpanded ? 'Restore split layout' : 'Expand flowchart area'}
+                title={isStageExpanded ? 'Restore default split' : 'Widen flowchart area'}
+              >
+                {isStageExpanded ? <Minimize2 className="h-3.5 w-3.5" /> : <Maximize2 className="h-3.5 w-3.5" />}
+                <span className="hidden xl:inline">{isStageExpanded ? 'Restore' : 'Expand'}</span>
+              </button>
+            )}
+          </div>
+        </div>
+      )}
 
-          {/* packets restart per step */}
-          <g key={`packets-${stepKey}`}>
-            {diagram.packets.map((p) => {
-              const pgDim = highlightPg19 && !p.isPg19;
-              const focusDim = focusId ? !(p.from === focusId || p.to === focusId) : false;
-              return (
-                <PacketView
-                  key={p.id}
-                  packet={p}
-                  nodeMap={nodeMap}
-                  pairSet={pairSet}
-                  dimmed={pgDim || focusDim}
-                  glowFilter={`url(#${glowId})`}
-                />
-              );
-            })}
-          </g>
-
-          {/* callouts */}
-          <g>
-            <AnimatePresence>
-              {diagram.callouts.map((c) => (
-                <CalloutView
-                  key={`${stepKey}-${c.id}`}
-                  c={c}
-                  theme={theme}
-                  mode={mode}
-                  dimmed={(highlightPg19 && c.tone !== 'pg19') || Boolean(selectedNode)}
-                />
+      {viewMode === 'process' && module && currentStep ? (
+        <div className="min-h-0 flex-1 overflow-hidden">
+          <ProcessFlowchartView module={module} step={currentStep} />
+        </div>
+      ) : (
+        <div className="relative min-h-0 flex-1 overflow-hidden">
+          <svg
+            viewBox={`0 0 ${VB_W} ${VB_H}`}
+            preserveAspectRatio="xMidYMid meet"
+            className={`block h-full w-full select-none ${zoom > 1 ? 'cursor-grab active:cursor-grabbing' : ''}`}
+            role="group"
+            aria-label="Animated PostgreSQL architecture diagram"
+            onClick={() => setSelected(null)}
+            onPointerDown={onPointerDownSvg}
+            onPointerMove={onPointerMoveSvg}
+            onPointerUp={onPointerUpSvg}
+            onPointerLeave={onPointerUpSvg}
+          >
+            <defs>
+              <pattern id={gridId} width="25" height="25" patternUnits="userSpaceOnUse">
+                <path d="M 25 0 L 0 0 0 25" fill="none" stroke={theme.grid} strokeWidth="0.7" />
+              </pattern>
+              <filter id={glowId} x="-50%" y="-50%" width="200%" height="200%">
+                <feGaussianBlur stdDeviation="3.5" result="blur" />
+                <feMerge>
+                  <feMergeNode in="blur" />
+                  <feMergeNode in="SourceGraphic" />
+                </feMerge>
+              </filter>
+              <filter id={shadowId} x="-20%" y="-20%" width="140%" height="140%">
+                <feDropShadow dx="0" dy="6" stdDeviation="6" floodColor="#000000" floodOpacity={mode === 'dark' ? 0.55 : 0.18} />
+              </filter>
+              {tones.map((t) => (
+                <marker key={t} id={`arrow-${t}-${uid}`} viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+                  <path d="M 0 0 L 10 5 L 0 10 z" fill={EDGE_COLORS[t]} />
+                </marker>
               ))}
-            </AnimatePresence>
-          </g>
+            </defs>
+            <rect x={0} y={0} width={VB_W} height={VB_H} fill={`url(#${gridId})`} />
 
-          <AnimatePresence>
-            {selectedNode && <Tooltip key={selectedNode.id} node={selectedNode} theme={theme} shadowFilter={`url(#${shadowId})`} onClose={() => setSelected(null)} />}
-          </AnimatePresence>
-        </svg>
-      </div>
+            <g
+              transform={`translate(${VB_W / 2 + pan.x}, ${VB_H / 2 + pan.y}) scale(${zoom}) translate(${-VB_W / 2}, ${-VB_H / 2})`}
+            >
+              {/* edges */}
+              <g>
+                <AnimatePresence>
+                  {activeDiagram.edges.map((e) => {
+                    const a = nodeMap.get(e.from);
+                    const b = nodeMap.get(e.to);
+                    if (!a || !b) return null;
+                    const geo = edgeGeometry(a, b, pairSet.has(`${e.to}|${e.from}`));
+                    const tone = e.tone ?? 'neutral';
+                    const color = EDGE_COLORS[tone];
+                    const pgDim = highlightPg19 && !e.isPg19;
+                    const focusDim = focusId ? !(e.from === focusId || e.to === focusId) : false;
+                    const dim = pgDim || focusDim;
+                    const highlighted = Boolean(focusId && (e.from === focusId || e.to === focusId)) || (highlightPg19 && Boolean(e.isPg19));
+                    const dash = e.animated ? '7 6' : e.dashed ? '4 5' : undefined;
+                    return (
+                      <motion.g key={e.id} initial={{ opacity: 0 }} animate={{ opacity: dim ? (mode === 'light' ? 0.2 : 0.12) : 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.35 }}>
+                        <motion.path
+                          initial={false}
+                          animate={{ d: geo.d, strokeDashoffset: e.animated ? [0, -26] : 0 }}
+                          transition={{
+                            d: { type: 'spring', stiffness: 140, damping: 20 },
+                            strokeDashoffset: e.animated ? { duration: 1, repeat: Infinity, ease: 'linear' } : { duration: 0 },
+                          }}
+                          fill="none"
+                          stroke={color}
+                          strokeWidth={highlighted ? 2.6 : 1.7}
+                          strokeDasharray={dash}
+                          markerEnd={`url(#arrow-${tone}-${uid})`}
+                          filter={highlighted ? `url(#${glowId})` : undefined}
+                        />
+                        {e.label && (
+                          <motion.g initial={false} animate={{ x: geo.labelX, y: geo.labelY }} transition={{ type: 'spring', stiffness: 140, damping: 20 }}>
+                            <rect x={-(e.label.length * 5.2 + 10) / 2} y={-8} width={e.label.length * 5.2 + 10} height={15} rx={4} style={{ fill: theme.bg }} opacity={0.94} stroke={hexToRgba(color, 0.5)} strokeWidth={0.8} />
+                            <text x={0} y={3} textAnchor="middle" style={{ fill: color, fontSize: 9, fontWeight: 600, fontFamily: 'JetBrains Mono, ui-monospace, monospace' }}>
+                              {e.label}
+                            </text>
+                          </motion.g>
+                        )}
+                      </motion.g>
+                    );
+                  })}
+                </AnimatePresence>
+              </g>
+
+              {/* nodes */}
+              <g>
+                <AnimatePresence>
+                  {activeDiagram.nodes.map((n) => {
+                    const pgDim = highlightPg19 && !n.isPg19;
+                    const focusDim = connectedIds ? !connectedIds.has(n.id) : false;
+                    return (
+                      <NodeView
+                        key={n.id}
+                        node={n}
+                        theme={theme}
+                        mode={mode}
+                        dimmed={pgDim || focusDim}
+                        glow={(highlightPg19 && Boolean(n.isPg19)) || selected === n.id || hovered === n.id}
+                        selected={selected === n.id}
+                        hovered={hovered === n.id}
+                        glowFilter={`url(#${glowId})`}
+                        onSelect={(id) => setSelected((cur) => (cur === id ? null : id))}
+                        onHover={setHovered}
+                      />
+                    );
+                  })}
+                </AnimatePresence>
+              </g>
+
+              {/* packets restart per step or flow tab */}
+              <g key={`packets-${activeFlowKey}`}>
+                {activeDiagram.packets.map((p) => {
+                  const pgDim = highlightPg19 && !p.isPg19;
+                  const focusDim = focusId ? !(p.from === focusId || p.to === focusId) : false;
+                  return (
+                    <PacketView
+                      key={p.id}
+                      packet={p}
+                      nodeMap={nodeMap}
+                      pairSet={pairSet}
+                      dimmed={pgDim || focusDim}
+                      glowFilter={`url(#${glowId})`}
+                    />
+                  );
+                })}
+              </g>
+
+              {/* callouts */}
+              <g>
+                <AnimatePresence>
+                  {activeDiagram.callouts.map((c) => (
+                    <CalloutView
+                      key={`${activeFlowKey}-${c.id}`}
+                      c={c}
+                      theme={theme}
+                      mode={mode}
+                      dimmed={(highlightPg19 && c.tone !== 'pg19') || Boolean(tooltipNode)}
+                    />
+                  ))}
+                </AnimatePresence>
+              </g>
+
+              <AnimatePresence>
+                {tooltipNode && (
+                  <Tooltip
+                    key={tooltipNode.id}
+                    node={tooltipNode}
+                    theme={theme}
+                    shadowFilter={`url(#${shadowId})`}
+                    pinned={isPinned}
+                    onClose={() => setSelected(null)}
+                  />
+                )}
+              </AnimatePresence>
+            </g>
+          </svg>
+        </div>
+      )}
     </div>
   );
 }

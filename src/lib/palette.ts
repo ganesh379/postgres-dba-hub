@@ -40,6 +40,20 @@ export const PACKET_COLORS: Record<PacketKind, string> = {
   Backup: '#2dd4bf',
 };
 
+export const PACKET_PLAIN_NAMES: Record<PacketKind, string> = {
+  WAL: 'Change Log (WAL)',
+  XID: 'Transaction ID',
+  LSN: 'Log Position (LSN)',
+  AIO: 'Parallel Disk Read (AIO)',
+  Heartbeat: 'Health Check',
+  Checkpoint: 'Save to Disk (Checkpoint)',
+  Query: 'SQL Query',
+  Row: 'Table Row',
+  Lock: 'Table / Row Lock',
+  Metric: 'Health Metric',
+  Backup: 'Backup Data',
+};
+
 export const EDGE_COLORS: Record<NonNullable<SvgEdge['tone']>, string> = {
   neutral: '#64748b',
   emerald: '#10b981',

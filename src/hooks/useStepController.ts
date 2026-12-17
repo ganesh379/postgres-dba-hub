@@ -46,7 +46,7 @@ export interface StepController {
 function isTypingTarget(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) return false;
   const tag = target.tagName;
-  return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target.isContentEditable;
+  return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target.isContentEditable || target.getAttribute('role') === 'separator';
 }
 
 export function useStepController({ totalSteps, resetKey, initialStep = 0, paused = false, onReachEnd }: StepControllerOptions): StepController {
