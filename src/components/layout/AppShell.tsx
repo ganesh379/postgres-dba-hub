@@ -484,7 +484,7 @@ export function AppShell() {
     if (keepLandingTitleRef.current) {
       keepLandingTitleRef.current = false;
     } else {
-      document.title = `M${String(module.number).padStart(2, '0')}·S${step + 1} ${current.title} — PostgresPilot`;
+      document.title = `M${String(module.number).padStart(2, '0')}·S${step + 1} ${current.title} — Postgres Pilot`;
     }
   }, [module, step, stageView, inspectorTab, current.title, markVisited, isPlaying]);
 
@@ -823,10 +823,9 @@ export function AppShell() {
           <BrandMark className="h-8 w-8" />
           <div className="min-w-0 leading-tight">
             <p className="truncate text-sm font-extrabold tracking-tight">
-              Postgres<span className="bg-gradient-to-r from-emerald-500 to-cyan-500 bg-clip-text text-transparent dark:from-emerald-400 dark:to-cyan-400">Pilot</span>
-              <span className="sr-only"> — PostgreSQL 19 DBA Visual Academy</span>
+              Postgres <span className="bg-gradient-to-r from-emerald-500 to-cyan-500 bg-clip-text text-transparent dark:from-emerald-400 dark:to-cyan-400">Pilot</span>
             </p>
-            <p className="hidden truncate text-[11px] text-slate-500 sm:block dark:text-slate-400">PostgreSQL 19 DBA Visual Academy · 12 modules · 72 animated steps</p>
+            <p className="hidden truncate text-[11px] text-slate-500 sm:block dark:text-slate-400">PostgreSQL 19 DBA training · 12 modules · 72 animated steps</p>
           </div>
         </div>
         <div className="flex-1" />

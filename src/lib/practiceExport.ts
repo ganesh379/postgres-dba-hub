@@ -179,7 +179,7 @@ export function downloadModuleCommands(mod: DbaModule) {
   const runbook = TOPIC_RUNBOOKS[mod.id];
   const chunks: string[] = [
     `-- ============================================================================`,
-    `-- PostgreSQL 19 DBA Visual Academy — Practice Commands`,
+    `-- Postgres Pilot — Practice Commands`,
     `-- Module ${String(mod.number).padStart(2, '0')}: ${mod.title}`,
     `-- Note: Review each section before running; shell/config snippets are commented.`,
     `-- ============================================================================`,
@@ -221,7 +221,7 @@ export function downloadModuleCommands(mod: DbaModule) {
 
 export function downloadFullWorkbook(modules: DbaModule[]) {
   const header = [
-    '# PostgreSQL 19 DBA Visual Academy — Complete 12-Module Practice Workbook',
+    '# Postgres Pilot — Complete 12-Module Practice Workbook',
     '',
     'Generated from https://postgrespilot.tech/ — 12 modules, 72 step-by-step DBA labs, internals, and PG 19 reference.',
     '',

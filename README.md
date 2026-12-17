@@ -1,4 +1,4 @@
-# Postgres DBA Hub — PostgreSQL 19 DBA Visual Academy
+# Postgres Pilot
 
 Interactive, animated PostgreSQL 19 DBA training as a static SPA (React 19 + TypeScript + Vite + Tailwind CSS v4 + Framer Motion + Lucide).
 

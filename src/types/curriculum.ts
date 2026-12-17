@@ -1,5 +1,5 @@
 /**
- * Strict curriculum contracts for the PostgreSQL 19 DBA Visual Academy.
+ * Strict curriculum contracts for Postgres Pilot.
  * Every module ships exactly six VisualizerSteps rendered on an 800×450 SVG stage.
  */
 

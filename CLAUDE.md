@@ -1,4 +1,4 @@
-# PostgreSQL 19 DBA Visual Academy — Project Rules
+# Postgres Pilot — Project Rules
 
 These rules are **non-negotiable**. Every change must keep them true.
 

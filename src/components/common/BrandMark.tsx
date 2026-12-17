@@ -1,6 +1,6 @@
 import { useId } from 'react';
 
-/** PostgresPilot mark: a database cylinder with a navigation heading arrow. Mirrors public/favicon.svg. */
+/** Postgres Pilot mark: a database cylinder with a navigation heading arrow. Mirrors public/favicon.svg. */
 export function BrandMark({ className = 'h-8 w-8' }: { className?: string }) {
   const uid = useId().replace(/:/g, '');
   const tile = `bm-tile-${uid}`;

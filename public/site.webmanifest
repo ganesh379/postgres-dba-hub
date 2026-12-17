@@ -1,6 +1,6 @@
 {
-  "name": "PostgresPilot — PostgreSQL 19 DBA Visual Academy",
-  "short_name": "PostgresPilot",
+  "name": "Postgres Pilot",
+  "short_name": "Postgres Pilot",
   "description": "Interactive, animated PostgreSQL 19 DBA training: internals, PG 19 features, replication, HA, backup, pooling and observability.",
   "id": "/",
   "start_url": "/",

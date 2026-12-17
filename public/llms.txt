@@ -1,4 +1,4 @@
-# PostgresPilot — PostgreSQL 19 DBA Visual Academy
+# Postgres Pilot
 
 > Free, interactive, animated PostgreSQL 19 DBA training. 12 modules × 6 animated steps (72 total) take a learner from junior to senior DBA. Every step pairs an animated architecture diagram with an explanation, copyable psql/CLI commands, simulated terminal output, production tips, pitfalls and key parameters. PostgreSQL 19 features are marked "PG 19 NEW" with a note on what changed versus PG 16–18.
 
