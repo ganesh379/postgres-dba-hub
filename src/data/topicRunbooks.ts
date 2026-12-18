@@ -35,15 +35,15 @@ export interface TopicRunbook {
 export const TOPIC_RUNBOOKS: Record<string, TopicRunbook> = {
   mod01: {
     kind: 'production-tuning',
-    headline: 'What to Enable in Production: Memory & PG 19 Elastic Async I/O',
+    headline: 'What to Enable in Production: Memory & PG 19 Elastic Async I/O (RHEL 9)',
     summary:
-      'For server architecture and memory, enable these settings in postgresql.conf once on your production server (32 GB RAM / 8 vCPU NVMe example) so hot data stays cached in RAM and PG 19 scales I/O workers automatically.',
+      'For server architecture and memory on RHEL / Rocky / AlmaLinux 9, install PostgreSQL 19 from the official PGDG EL-9 repository and apply these settings in /var/lib/pgsql/19/data/postgresql.conf once so hot data stays cached in RAM and PG 19 scales I/O workers automatically.',
     topology: [
-      { role: 'Production DB', ip: '10.10.1.11', detail: '32 GB RAM · 8 vCPU · NVMe SSD · :5432' },
-      { role: 'App / Pooler', ip: '10.10.2.20', detail: 'Connects via PgBouncer -> 10.10.1.11' },
+      { role: 'Production DB (RHEL 9)', ip: '10.10.1.11', detail: '32 GB RAM · 8 vCPU · NVMe SSD · :5432' },
+      { role: 'App / PgBouncer', ip: '10.10.2.20', detail: 'Connects via PgBouncer -> 10.10.1.11' },
     ],
-    prodConfigLabel: '/etc/postgresql/19/main/postgresql.conf (32 GB RAM NVMe Host)',
-    prodConfigBlock: `# Memory & PG 19 Elastic Async I/O (requires restart for shared_buffers & io_method)
+    prodConfigLabel: '/var/lib/pgsql/19/data/postgresql.conf (RHEL 9 · 32 GB RAM NVMe)',
+    prodConfigBlock: `# Memory & PG 19 Elastic Async I/O (restart postgresql-19 after editing shared_buffers & io_method)
 shared_buffers = '8GB'                  # 25% of 32 GB RAM
 effective_cache_size = '24GB'           # ~75% of RAM (planner hint only)
 work_mem = '32MB'                       # per Sort/Hash node (safe behind PgBouncer)
@@ -84,22 +84,22 @@ shared_preload_libraries = 'pg_stat_statements'`,
     steps: [
       {
         step: 1,
-        where: 'Production DB (10.10.1.11 · Shell)',
-        title: 'Install PostgreSQL 19 from official PGDG repository (if fresh server)',
-        why: 'Always install from the official PostgreSQL Global Development Group (PGDG) repo to get PG 19.',
-        command: `sudo apt-get update && sudo apt-get install -y curl ca-certificates gnupg
-sudo install -d /usr/share/postgresql-common/pgdg
-sudo curl -o /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc --fail \\
-  https://www.postgresql.org/media/keys/ACCC4CF8.asc
-echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt $(lsb_release -cs)-pgdg main" \\
-  | sudo tee /etc/apt/sources.list.d/pgdg.list
-sudo apt-get update && sudo apt-get install -y postgresql-19`,
+        where: 'Production DB (10.10.1.11 · RHEL 9 Shell)',
+        title: 'Install PGDG EL-9 repository, disable AppStream module, and initialize PostgreSQL 19',
+        why: 'On RHEL / Rocky / AlmaLinux 9 you must disable the built-in postgresql module and run postgresql-19-setup initdb before starting the service.',
+        command: `sudo dnf install -y https://download.postgresql.org/pub/repos/yum/reporpms/EL-9-x86_64/pgdg-redhat-repo-latest.noarch.rpm
+sudo dnf -qy module disable postgresql
+sudo dnf install -y postgresql19-server postgresql19-contrib
+
+sudo /usr/pgsql-19/bin/postgresql-19-setup initdb
+sudo systemctl enable --now postgresql-19
+sudo firewall-cmd --add-service=postgresql --permanent && sudo firewall-cmd --reload`,
       },
       {
         step: 2,
         where: 'Production DB (10.10.1.11 · psql)',
-        title: 'Apply optimal RAM & PG 19 Async I/O settings and restart',
-        why: 'shared_buffers and io_method are startup settings and require one restart.',
+        title: 'Apply optimal RAM & PG 19 Async I/O settings and restart postgresql-19',
+        why: 'shared_buffers and io_method are startup settings and require one service restart.',
         command: `sudo -u postgres psql -c "ALTER SYSTEM SET shared_buffers = '8GB';"
 sudo -u postgres psql -c "ALTER SYSTEM SET effective_cache_size = '24GB';"
 sudo -u postgres psql -c "ALTER SYSTEM SET work_mem = '32MB';"
@@ -108,7 +108,7 @@ sudo -u postgres psql -c "ALTER SYSTEM SET io_method = 'worker';"
 sudo -u postgres psql -c "ALTER SYSTEM SET io_min_workers = 2;"
 sudo -u postgres psql -c "ALTER SYSTEM SET io_max_workers = 8;"
 sudo -u postgres psql -c "ALTER SYSTEM SET effective_io_concurrency = 32;"
-sudo systemctl restart postgresql`,
+sudo systemctl restart postgresql-19`,
       },
       {
         step: 3,
@@ -129,12 +129,12 @@ SELECT backend_type, count(*) FROM pg_stat_activity WHERE backend_type LIKE 'io%
     kind: 'production-tuning',
     headline: 'What to Enable in Production: Bloat Control & PG 19 Zero-Downtime REPACK',
     summary:
-      'Enable SSD-tuned autovacuum + fillfactor in production so dead rows never bloat tables, and run PG 19 REPACK (CONCURRENTLY) when you need to shrink an existing bloated table online.',
+      'Enable SSD-tuned autovacuum + fillfactor in /var/lib/pgsql/19/data/postgresql.conf so dead rows never bloat tables, and run PG 19 REPACK (CONCURRENTLY) when you need to shrink an existing bloated table online.',
     topology: [
-      { role: 'Production DB', ip: '10.10.1.11', detail: 'Hot OLTP orders table (41 GB -> 16 GB)' },
+      { role: 'Production DB (RHEL 9)', ip: '10.10.1.11', detail: 'Hot OLTP orders table (41 GB -> 16 GB)' },
       { role: 'App Servers', ip: '10.10.2.20..25', detail: 'Keep reading & writing during REPACK' },
     ],
-    prodConfigLabel: '/etc/postgresql/19/main/postgresql.conf (Autovacuum & Bloat Prevention)',
+    prodConfigLabel: '/var/lib/pgsql/19/data/postgresql.conf (Autovacuum & Bloat Prevention)',
     prodConfigBlock: `autovacuum = on
 autovacuum_max_workers = 6
 autovacuum_vacuum_cost_limit = 2000     # 10x higher than default 200 for SSDs
@@ -218,12 +218,12 @@ SELECT pg_size_pretty(pg_total_relation_size('orders')) AS new_size;`,
     kind: 'production-tuning',
     headline: 'What to Enable in Production: WAL Durability, Smooth Checkpoints & Checksums',
     summary:
-      'Enable WAL compression, archive mode, larger max_wal_size, smooth checkpoints (checkpoint_completion_target = 0.9), and online data checksums so disk I/O stays flat and data stays protected.',
+      'Enable WAL compression, archive mode, larger max_wal_size, smooth checkpoints (checkpoint_completion_target = 0.9), and online data checksums in /var/lib/pgsql/19/data/postgresql.conf so disk I/O stays flat and data stays protected.',
     topology: [
-      { role: 'Production DB', ip: '10.10.1.11', detail: 'NVMe /pg_wal + Data Checksums ON' },
+      { role: 'Production DB (RHEL 9)', ip: '10.10.1.11', detail: 'NVMe /var/lib/pgsql/19/data + Checksums ON' },
       { role: 'WAL Archive / NFS', ip: '10.10.1.50', detail: 'Receives archived WAL segments' },
     ],
-    prodConfigLabel: '/etc/postgresql/19/main/postgresql.conf (WAL & Checkpoint Tuning)',
+    prodConfigLabel: '/var/lib/pgsql/19/data/postgresql.conf (WAL & Checkpoint Tuning)',
     prodConfigBlock: `wal_level = 'replica'
 wal_compression = 'lz4'                 # smaller WAL + less disk I/O
 wal_buffers = '32MB'
@@ -232,7 +232,7 @@ min_wal_size = '2GB'
 checkpoint_timeout = '15min'
 checkpoint_completion_target = 0.9      # spread dirty writes across 90% of window
 archive_mode = on                       # required for PITR & standby catchup
-archive_command = 'test ! -f /var/lib/postgresql/19/wal_archive/%f && cp %p /var/lib/postgresql/19/wal_archive/%f'
+archive_command = 'test ! -f /var/lib/pgsql/19/wal_archive/%f && cp %p /var/lib/pgsql/19/wal_archive/%f'
 recovery_prefetch = 'try'`,
     whatToEnable: [
       {
@@ -249,9 +249,9 @@ recovery_prefetch = 'try'`,
       },
       {
         setting: 'archive_mode = on',
-        recommended: 'on (requires 1 restart)',
+        recommended: 'on (requires 1 restart of postgresql-19)',
         impact: 'Saves every completed 16 MB WAL segment to your archive/backup server for PITR.',
-        command: "ALTER SYSTEM SET archive_mode = on;",
+        command: 'ALTER SYSTEM SET archive_mode = on;',
       },
       {
         setting: 'Online Data Checksums',
@@ -263,19 +263,19 @@ recovery_prefetch = 'try'`,
     steps: [
       {
         step: 1,
-        where: 'Production DB (10.10.1.11 · Shell & psql)',
+        where: 'Production DB (10.10.1.11 · RHEL 9 Shell & psql)',
         title: 'Create WAL archive directory and enable WAL/Checkpoint settings',
-        why: 'archive_mode = on requires a restart; compression and checkpoint target reload immediately.',
-        command: `sudo mkdir -p /var/lib/postgresql/19/wal_archive
-sudo chown postgres:postgres /var/lib/postgresql/19/wal_archive
+        why: 'archive_mode = on requires one restart of postgresql-19; compression and checkpoint target reload immediately.',
+        command: `sudo mkdir -p /var/lib/pgsql/19/wal_archive
+sudo chown -R postgres:postgres /var/lib/pgsql/19/wal_archive
 
 sudo -u postgres psql -c "ALTER SYSTEM SET wal_compression = 'lz4';"
 sudo -u postgres psql -c "ALTER SYSTEM SET max_wal_size = '16GB';"
 sudo -u postgres psql -c "ALTER SYSTEM SET checkpoint_timeout = '15min';"
 sudo -u postgres psql -c "ALTER SYSTEM SET checkpoint_completion_target = 0.9;"
 sudo -u postgres psql -c "ALTER SYSTEM SET archive_mode = on;"
-sudo -u postgres psql -c "ALTER SYSTEM SET archive_command = 'test ! -f /var/lib/postgresql/19/wal_archive/%f && cp %p /var/lib/postgresql/19/wal_archive/%f';"
-sudo systemctl restart postgresql`,
+sudo -u postgres psql -c "ALTER SYSTEM SET archive_command = 'test ! -f /var/lib/pgsql/19/wal_archive/%f && cp %p /var/lib/pgsql/19/wal_archive/%f';"
+sudo systemctl restart postgresql-19`,
       },
       {
         step: 2,
@@ -295,11 +295,11 @@ SELECT pg_enable_data_checksums();`,
     kind: 'production-tuning',
     headline: 'What to Enable in Production: Query Speed, Statistics & PG 19 Plan Stability',
     summary:
-      'Enable SSD planner costs (random_page_cost = 1.1), pg_stat_statements, EXPLAIN (BUFFERS, IO), and PG 19 pg_plan_advice so the planner always chooses fast Index / Index-Only Scans.',
+      'Enable SSD planner costs (random_page_cost = 1.1), pg_stat_statements, EXPLAIN (BUFFERS, IO), and PG 19 pg_plan_advice in /var/lib/pgsql/19/data/postgresql.conf so the planner always chooses fast Index / Index-Only Scans.',
     topology: [
-      { role: 'Production DB', ip: '10.10.1.11', detail: 'NVMe SSD · pg_stat_statements + pg_plan_advice' },
+      { role: 'Production DB (RHEL 9)', ip: '10.10.1.11', detail: 'NVMe SSD · pg_stat_statements + pg_plan_advice' },
     ],
-    prodConfigLabel: '/etc/postgresql/19/main/postgresql.conf (Planner & Query Speed)',
+    prodConfigLabel: '/var/lib/pgsql/19/data/postgresql.conf (Planner & Query Speed)',
     prodConfigBlock: `random_page_cost = 1.1                  # CRITICAL on SSD/NVMe (default 4.0 hurts index scans!)
 effective_io_concurrency = 32
 default_statistics_target = 200         # better histograms on skewed data
@@ -329,15 +329,15 @@ pg_stat_statements.track = 'all'`,
     steps: [
       {
         step: 1,
-        where: 'Production DB (10.10.1.11 · psql)',
+        where: 'Production DB (10.10.1.11 · psql & RHEL 9 Restart)',
         title: 'Enable SSD planner costs, I/O timing, and pg_stat_statements',
         why: 'Fixes index avoidance and starts recording top slow query statistics.',
-        command: `ALTER SYSTEM SET random_page_cost = 1.1;
-ALTER SYSTEM SET default_statistics_target = 200;
-ALTER SYSTEM SET track_io_timing = on;
-ALTER SYSTEM SET shared_preload_libraries = 'pg_stat_statements';
--- Restart once if shared_preload_libraries changed, then:
-CREATE EXTENSION IF NOT EXISTS pg_stat_statements;`,
+        command: `sudo -u postgres psql -c "ALTER SYSTEM SET random_page_cost = 1.1;"
+sudo -u postgres psql -c "ALTER SYSTEM SET default_statistics_target = 200;"
+sudo -u postgres psql -c "ALTER SYSTEM SET track_io_timing = on;"
+sudo -u postgres psql -c "ALTER SYSTEM SET shared_preload_libraries = 'pg_stat_statements';"
+sudo systemctl restart postgresql-19
+sudo -u postgres psql -c "CREATE EXTENSION IF NOT EXISTS pg_stat_statements;"`,
       },
       {
         step: 2,
@@ -356,7 +356,7 @@ EXPLAIN (ANALYZE, BUFFERS, IO) SELECT id, status FROM orders WHERE status = 'pen
         where: 'Production DB (10.10.1.11 · psql)',
         title: 'Add a covering index online (zero write blocking)',
         why: 'INCLUDE (id) enables Index-Only Scans (Heap Fetches: 0).',
-        command: `CREATE INDEX CONCURRENTLY IF NOT EXISTS idx_orders_status ON orders (status) INCLUDE (id);`,
+        command: 'CREATE INDEX CONCURRENTLY IF NOT EXISTS idx_orders_status ON orders (status) INCLUDE (id);',
       },
     ],
   },
@@ -365,12 +365,12 @@ EXPLAIN (ANALYZE, BUFFERS, IO) SELECT id, status FROM orders WHERE status = 'pen
     kind: 'production-tuning',
     headline: 'What to Enable in Production: Lock Safety, Timeouts & PG 19 Lock Telemetry',
     summary:
-      'Enable lock-wait logging, idle-transaction timeouts, and safe DDL lock_timeout wrappers so a single migration or hung session can never freeze your production database.',
+      'Enable lock-wait logging, idle-transaction timeouts, and safe DDL lock_timeout wrappers in /var/lib/pgsql/19/data/postgresql.conf so a single migration or hung session can never freeze your production database.',
     topology: [
-      { role: 'Production DB', ip: '10.10.1.11', detail: 'PG 19 log_lock_waits = on + pg_stat_lock' },
+      { role: 'Production DB (RHEL 9)', ip: '10.10.1.11', detail: 'PG 19 log_lock_waits = on + pg_stat_lock' },
       { role: 'CI / Deploy Runner', ip: '10.10.2.50', detail: 'Runs migrations with SET lock_timeout' },
     ],
-    prodConfigLabel: '/etc/postgresql/19/main/postgresql.conf (Concurrency & Lock Safety)',
+    prodConfigLabel: '/var/lib/pgsql/19/data/postgresql.conf (Concurrency & Lock Safety)',
     prodConfigBlock: `log_lock_waits = on                     # ON by default in PG 19 — logs blocker & waiter SQL
 deadlock_timeout = '1s'
 idle_in_transaction_session_timeout = '5min'
@@ -434,19 +434,19 @@ SELECT locktype, waits, wait_time FROM pg_stat_lock WHERE waits > 0 ORDER BY wai
 
   mod06: {
     kind: 'howto',
-    headline: 'From Scratch to Live Replica: Streaming & Logical Replication (10.10.1.11 → 10.10.1.12)',
+    headline: 'From RHEL 9 Repo to Live Replica: Streaming & Logical Replication (10.10.1.11 → 10.10.1.12)',
     summary:
-      'Complete real-world runbook starting from PGDG repository installation on both servers, enabling WAL + archive_mode in postgresql.conf on Primary (10.10.1.11), cloning Standby (10.10.1.12) via pg_basebackup, verifying live row replication, and activating PG 19 zero-restart Logical Replication to 10.10.1.13.',
+      'Complete RHEL / Rocky Linux 9 runbook starting from PGDG EL-9 repository installation on both servers, initdb on Primary (10.10.1.11), enabling WAL + archive_mode in /var/lib/pgsql/19/data/postgresql.conf, cloning Standby (10.10.1.12) via pg_basebackup, verifying live row replication, and activating PG 19 zero-restart Logical Replication to 10.10.1.13.',
     topology: [
-      { role: 'Primary DB', ip: '10.10.1.11', detail: 'Read/Write · PG 19 · :5432' },
-      { role: 'Standby Replica', ip: '10.10.1.12', detail: 'Physical Streaming Read-Only · :5432' },
-      { role: 'Logical Subscriber', ip: '10.10.1.13', detail: 'Optional Analytics / CDC Target · :5432' },
+      { role: 'Primary DB (RHEL 9)', ip: '10.10.1.11', detail: 'Read/Write · postgresql-19 · :5432' },
+      { role: 'Standby Replica (RHEL 9)', ip: '10.10.1.12', detail: 'Physical Streaming Read-Only · :5432' },
+      { role: 'Logical Subscriber (RHEL 9)', ip: '10.10.1.13', detail: 'Optional Analytics / CDC Target · :5432' },
     ],
-    prodConfigLabel: 'Primary /etc/postgresql/19/main/postgresql.conf (10.10.1.11)',
+    prodConfigLabel: 'Primary /var/lib/pgsql/19/data/postgresql.conf (10.10.1.11)',
     prodConfigBlock: `listen_addresses = '*'                  # accept connections from 10.10.1.12 & app subnet
 wal_level = 'replica'                   # PG 19 upgrades effective_wal_level to logical online!
 archive_mode = on                       # keep WAL archive so standby never falls out of sync
-archive_command = 'test ! -f /var/lib/postgresql/19/wal_archive/%f && cp %p /var/lib/postgresql/19/wal_archive/%f'
+archive_command = 'test ! -f /var/lib/pgsql/19/wal_archive/%f && cp %p /var/lib/pgsql/19/wal_archive/%f'
 max_wal_senders = 10
 max_replication_slots = 10
 max_slot_wal_keep_size = '50GB'         # caps WAL retention if standby goes offline
@@ -476,30 +476,28 @@ track_commit_timestamp = on`,
     steps: [
       {
         step: 1,
-        where: 'BOTH Servers (10.10.1.11 & 10.10.1.12 · Shell)',
-        title: 'Add official PGDG repo and install PostgreSQL 19 on Primary & Standby',
-        why: 'Run these exact commands on both 10.10.1.11 and 10.10.1.12 so both run identical PG 19 binaries.',
-        command: `sudo apt-get update && sudo apt-get install -y curl ca-certificates gnupg lsb-release
-sudo install -d /usr/share/postgresql-common/pgdg
-sudo curl -o /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc --fail \\
-  https://www.postgresql.org/media/keys/ACCC4CF8.asc
-echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt $(lsb_release -cs)-pgdg main" \\
-  | sudo tee /etc/apt/sources.list.d/pgdg.list
-sudo apt-get update && sudo apt-get install -y postgresql-19`,
+        where: 'BOTH RHEL 9 Servers (10.10.1.11 & 10.10.1.12 · Shell)',
+        title: 'Install PGDG EL-9 repo, disable built-in module, and install PostgreSQL 19',
+        why: 'Run these commands on both 10.10.1.11 and 10.10.1.12; open port 5432 in firewalld.',
+        command: `sudo dnf install -y https://download.postgresql.org/pub/repos/yum/reporpms/EL-9-x86_64/pgdg-redhat-repo-latest.noarch.rpm
+sudo dnf -qy module disable postgresql
+sudo dnf install -y postgresql19-server postgresql19-contrib
+sudo firewall-cmd --add-service=postgresql --permanent && sudo firewall-cmd --reload`,
       },
       {
         step: 2,
-        where: 'Primary Server (10.10.1.11 · Config & Archive Dir)',
-        title: 'Enable listen_addresses, wal_level, archive_mode & replication slots in postgresql.conf',
-        why: 'Prepares WAL archiving, network listening, and bounded replication slots on 10.10.1.11.',
-        command: `sudo mkdir -p /var/lib/postgresql/19/wal_archive
-sudo chown postgres:postgres /var/lib/postgresql/19/wal_archive
+        where: 'Primary Server (10.10.1.11 · initdb & postgresql.conf)',
+        title: 'Initialize Primary cluster, create WAL archive dir, and enable replication settings',
+        why: 'Initializes /var/lib/pgsql/19/data and turns on wal_level, archive_mode, and replication slots.',
+        command: `sudo /usr/pgsql-19/bin/postgresql-19-setup initdb
+sudo mkdir -p /var/lib/pgsql/19/wal_archive
+sudo chown -R postgres:postgres /var/lib/pgsql/19/wal_archive
 
-sudo tee /etc/postgresql/19/main/conf.d/replication.conf > /dev/null <<'EOF'
+sudo tee -a /var/lib/pgsql/19/data/postgresql.conf > /dev/null <<'EOF'
 listen_addresses = '*'
 wal_level = 'replica'
 archive_mode = on
-archive_command = 'test ! -f /var/lib/postgresql/19/wal_archive/%f && cp %p /var/lib/postgresql/19/wal_archive/%f'
+archive_command = 'test ! -f /var/lib/pgsql/19/wal_archive/%f && cp %p /var/lib/pgsql/19/wal_archive/%f'
 max_wal_senders = 10
 max_replication_slots = 10
 max_slot_wal_keep_size = '50GB'
@@ -509,11 +507,11 @@ EOF`,
       },
       {
         step: 3,
-        where: 'Primary Server (10.10.1.11 · pg_hba.conf + Role + Restart)',
-        title: 'Create replicator user, replication slot, allow 10.10.1.12 in pg_hba.conf & restart',
-        why: 'Grants 10.10.1.12 secure SCRAM access to pull pg_basebackup and stream WAL.',
-        command: `echo "host replication replicator 10.10.1.12/32 scram-sha-256" | sudo tee -a /etc/postgresql/19/main/pg_hba.conf
-sudo systemctl restart postgresql
+        where: 'Primary Server (10.10.1.11 · pg_hba.conf + Role + Start)',
+        title: 'Allow Standby (10.10.1.12) in pg_hba.conf, start postgresql-19, create replicator role & slot',
+        why: 'Grants 10.10.1.12 SCRAM access to pull pg_basebackup and stream WAL.',
+        command: `echo "host replication replicator 10.10.1.12/32 scram-sha-256" | sudo tee -a /var/lib/pgsql/19/data/pg_hba.conf
+sudo systemctl enable --now postgresql-19
 
 sudo -u postgres psql -c "CREATE ROLE replicator WITH REPLICATION LOGIN PASSWORD 'StrongRepPassword123!';"
 sudo -u postgres psql -c "SELECT pg_create_physical_replication_slot('standby_1');"`,
@@ -521,18 +519,17 @@ sudo -u postgres psql -c "SELECT pg_create_physical_replication_slot('standby_1'
       {
         step: 4,
         where: 'Standby Server (10.10.1.12 · Shell)',
-        title: 'Stop Standby, clone Primary (10.10.1.11) with pg_basebackup -R, and start Standby',
-        why: '-R automatically writes standby.signal and primary_conninfo pointing to 10.10.1.11.',
-        command: `sudo systemctl stop postgresql
-sudo rm -rf /var/lib/postgresql/19/main/*
-PGPASSWORD='StrongRepPassword123!' sudo -u postgres pg_basebackup \\
+        title: 'Clone Primary (10.10.1.11) with pg_basebackup -R and start Standby postgresql-19',
+        why: '-R writes standby.signal and primary_conninfo pointing to 10.10.1.11 inside /var/lib/pgsql/19/data/postgresql.auto.conf.',
+        command: `sudo systemctl stop postgresql-19 2>/dev/null || true
+sudo rm -rf /var/lib/pgsql/19/data/*
+PGPASSWORD='StrongRepPassword123!' sudo -u postgres /usr/pgsql-19/bin/pg_basebackup \\
   -h 10.10.1.11 -p 5432 -U replicator \\
-  -D /var/lib/postgresql/19/main \\
+  -D /var/lib/pgsql/19/data \\
   -Fp -Xs -P -R -S standby_1
 
-# Verify generated primary_conninfo:
-sudo cat /var/lib/postgresql/19/main/postgresql.auto.conf
-sudo systemctl start postgresql`,
+sudo cat /var/lib/pgsql/19/data/postgresql.auto.conf
+sudo systemctl enable --now postgresql-19`,
       },
       {
         step: 5,
@@ -541,7 +538,7 @@ sudo systemctl start postgresql`,
         why: 'Proves writes on 10.10.1.11 replicate immediately to 10.10.1.12.',
         command: `# 1. Create a test row on PRIMARY (10.10.1.11):
 psql -h 10.10.1.11 -U postgres -c "CREATE TABLE IF NOT EXISTS rep_test (id serial PRIMARY KEY, note text, ts timestamptz DEFAULT now());"
-psql -h 10.10.1.11 -U postgres -c "INSERT INTO rep_test (note) VALUES ('hello from primary 10.10.1.11');"
+psql -h 10.10.1.11 -U postgres -c "INSERT INTO rep_test (note) VALUES ('hello from RHEL primary 10.10.1.11');"
 
 # 2. Check streaming status on PRIMARY (10.10.1.11):
 psql -h 10.10.1.11 -U postgres -c "SELECT client_addr, state, sent_lsn, replay_lsn, pg_size_pretty(pg_wal_lsn_diff(sent_lsn, replay_lsn)) AS lag FROM pg_stat_replication;"
@@ -568,12 +565,12 @@ psql -h 10.10.1.13 -U postgres -c "CREATE SUBSCRIPTION sub_analytics CONNECTION 
     kind: 'howto',
     headline: 'Step-by-Step Guide: Partitioning, Online Detach & Remote FDW (10.10.1.11 → 10.10.1.30)',
     summary:
-      'Real-world SQL workflow on Primary (10.10.1.11) to partition a growing events table by month, verify pruning, archive old months online with CONCURRENTLY, and federate queries to a Warehouse server (10.10.1.30).',
+      'Real-world SQL workflow on RHEL 9 Primary (10.10.1.11) to partition a growing events table by month, verify pruning, archive old months online with CONCURRENTLY, and federate queries to a Warehouse server (10.10.1.30).',
     topology: [
-      { role: 'Primary OLTP DB', ip: '10.10.1.11', detail: 'Partitioned events table + lz4 TOAST' },
-      { role: 'Remote Warehouse DB', ip: '10.10.1.30', detail: 'Queried remotely via postgres_fdw' },
+      { role: 'Primary OLTP DB (RHEL 9)', ip: '10.10.1.11', detail: 'Partitioned events table + lz4 TOAST' },
+      { role: 'Remote Warehouse DB (RHEL 9)', ip: '10.10.1.30', detail: 'Queried remotely via postgres_fdw' },
     ],
-    prodConfigLabel: '/etc/postgresql/19/main/postgresql.conf (10.10.1.11)',
+    prodConfigLabel: '/var/lib/pgsql/19/data/postgresql.conf (10.10.1.11)',
     prodConfigBlock: `enable_partition_pruning = on
 default_toast_compression = 'lz4'       # PG 19 default fast TOAST compression`,
     whatToEnable: [
@@ -656,20 +653,20 @@ IMPORT FOREIGN SCHEMA public LIMIT TO (daily_summary)
 
   mod08: {
     kind: 'howto',
-    headline: 'From Repo to Upgrade: Hardening Auth, Backup & pg_upgrade --link (10.10.1.11)',
+    headline: 'From RHEL 9 Repo to Upgrade: Hardening Auth, Backup & pg_upgrade --link (10.10.1.11)',
     summary:
-      'Complete real-world workflow to install PG 19 from PGDG repo alongside PG 18, enforce TLS + SCRAM-SHA-256 in pg_hba.conf & pg_hosts.conf, take a safety backup to 10.10.1.50, and upgrade in-place with pg_upgrade --link.',
+      'Complete RHEL / Rocky Linux 9 workflow to install PG 19 from PGDG EL-9 repo alongside PG 18, enforce TLS + SCRAM-SHA-256 in /var/lib/pgsql/19/data/pg_hba.conf, take a safety backup to 10.10.1.50, and upgrade in-place with /usr/pgsql-19/bin/pg_upgrade --link.',
     topology: [
-      { role: 'DB Host (PG 18 → 19)', ip: '10.10.1.11', detail: 'In-place pg_upgrade --link + TLS SNI' },
+      { role: 'DB Host (RHEL 9 · PG 18 → 19)', ip: '10.10.1.11', detail: 'In-place pg_upgrade --link + TLS SNI' },
       { role: 'Backup Storage', ip: '10.10.1.50', detail: 'Stores pre-upgrade pg_dump & pg_basebackup' },
       { role: 'App Subnet', ip: '10.10.2.0/24', detail: 'Allowed via hostssl scram-sha-256' },
     ],
-    prodConfigLabel: '/etc/postgresql/19/main/postgresql.conf & pg_hba.conf',
+    prodConfigLabel: '/var/lib/pgsql/19/data/postgresql.conf & pg_hba.conf',
     prodConfigBlock: `ssl = on
 ssl_min_protocol_version = 'TLSv1.3'
 password_encryption = 'scram-sha-256'
 max_locks_per_transaction = 128         # PG 19 doubled default for upgrades & partitions
-# In pg_hba.conf:
+# In /var/lib/pgsql/19/data/pg_hba.conf:
 # hostssl  prod_db  app_rw  10.10.2.0/24  scram-sha-256`,
     whatToEnable: [
       {
@@ -688,62 +685,55 @@ max_locks_per_transaction = 128         # PG 19 doubled default for upgrades & p
         setting: 'vacuumdb --analyze-in-stages',
         recommended: 'Run immediately after pg_upgrade',
         impact: 'Regenerates planner statistics in fast stages so post-upgrade queries stay fast.',
-        command: 'vacuumdb --all --analyze-in-stages --jobs=4',
+        command: '/usr/pgsql-19/bin/vacuumdb --all --analyze-in-stages --jobs=4',
       },
     ],
     steps: [
       {
         step: 1,
-        where: 'DB Host (10.10.1.11 · Shell)',
-        title: 'Add PGDG repository and install PostgreSQL 19 packages beside PG 18',
-        why: 'pg_upgrade requires both old (18) and new (19) binaries installed on 10.10.1.11.',
-        command: `sudo apt-get update && sudo apt-get install -y curl ca-certificates gnupg lsb-release
-sudo install -d /usr/share/postgresql-common/pgdg
-sudo curl -o /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc --fail \\
-  https://www.postgresql.org/media/keys/ACCC4CF8.asc
-echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt $(lsb_release -cs)-pgdg main" \\
-  | sudo tee /etc/apt/sources.list.d/pgdg.list
-sudo apt-get update && sudo apt-get install -y postgresql-19`,
+        where: 'DB Host (10.10.1.11 · RHEL 9 Shell)',
+        title: 'Install PGDG EL-9 repo, PostgreSQL 19 packages beside PG 18, and initdb',
+        why: 'pg_upgrade requires both /usr/pgsql-18/bin and /usr/pgsql-19/bin present on 10.10.1.11.',
+        command: `sudo dnf install -y https://download.postgresql.org/pub/repos/yum/reporpms/EL-9-x86_64/pgdg-redhat-repo-latest.noarch.rpm
+sudo dnf -qy module disable postgresql
+sudo dnf install -y postgresql19-server postgresql19-contrib
+sudo /usr/pgsql-19/bin/postgresql-19-setup initdb`,
       },
       {
         step: 2,
         where: 'DB Host (10.10.1.11) → Backup Server (10.10.1.50)',
         title: 'Take safety backups before upgrading & configure SCRAM + hostssl',
         why: 'Protects production with a verified backup before touching data files.',
-        command: `pg_dump -h 10.10.1.11 -U postgres -Fd -j 4 -d prod_db -f /mnt/backups_10_10_1_50/prod_db_pg18
+        command: `/usr/pgsql-19/bin/pg_dump -h 10.10.1.11 -U postgres -Fd -j 4 -d prod_db -f /mnt/backups_10_10_1_50/prod_db_pg18
 psql -h 10.10.1.11 -U postgres -c "CREATE ROLE app_rw WITH LOGIN PASSWORD 'StrongAppPassword!' VALID UNTIL '2027-06-01';"
-echo "hostssl prod_db app_rw 10.10.2.0/24 scram-sha-256" | sudo tee -a /etc/postgresql/19/main/pg_hba.conf`,
+echo "hostssl prod_db app_rw 10.10.2.0/24 scram-sha-256" | sudo tee -a /var/lib/pgsql/19/data/pg_hba.conf`,
       },
       {
         step: 3,
-        where: 'DB Host (10.10.1.11 · Shell)',
-        title: 'Stop PG 18, verify with --check, then run zero-copy pg_upgrade --link',
+        where: 'DB Host (10.10.1.11 · RHEL 9 Shell)',
+        title: 'Stop PG 18 & PG 19, run --check, then execute zero-copy pg_upgrade --link',
         why: '--link hard-links data files in minutes without duplicating terabytes of disk.',
-        command: `sudo systemctl stop postgresql@18-main
-sudo systemctl stop postgresql@19-main
+        command: `sudo systemctl stop postgresql-18
+sudo systemctl stop postgresql-19
 
-sudo -u postgres /usr/lib/postgresql/19/bin/pg_upgrade \\
-  --old-bindir=/usr/lib/postgresql/18/bin \\
-  --new-bindir=/usr/lib/postgresql/19/bin \\
-  --old-datadir=/var/lib/postgresql/18/main \\
-  --new-datadir=/var/lib/postgresql/19/main \\
+sudo -u postgres /usr/pgsql-19/bin/pg_upgrade \\
+  -b /usr/pgsql-18/bin -B /usr/pgsql-19/bin \\
+  -d /var/lib/pgsql/18/data -D /var/lib/pgsql/19/data \\
   --link --jobs=4 --check
 
 # If check succeeds, run without --check:
-sudo -u postgres /usr/lib/postgresql/19/bin/pg_upgrade \\
-  --old-bindir=/usr/lib/postgresql/18/bin \\
-  --new-bindir=/usr/lib/postgresql/19/bin \\
-  --old-datadir=/var/lib/postgresql/18/main \\
-  --new-datadir=/var/lib/postgresql/19/main \\
+sudo -u postgres /usr/pgsql-19/bin/pg_upgrade \\
+  -b /usr/pgsql-18/bin -B /usr/pgsql-19/bin \\
+  -d /var/lib/pgsql/18/data -D /var/lib/pgsql/19/data \\
   --link --jobs=4`,
       },
       {
         step: 4,
         where: 'DB Host (10.10.1.11 · Post-Upgrade)',
-        title: 'Start PG 19 and warm optimizer statistics with vacuumdb',
+        title: 'Start postgresql-19 and warm optimizer statistics with vacuumdb',
         why: 'Restores fast query plans immediately after upgrade.',
-        command: `sudo systemctl start postgresql@19-main
-sudo -u postgres /usr/lib/postgresql/19/bin/vacuumdb --all --analyze-in-stages --jobs=4
+        command: `sudo systemctl enable --now postgresql-19
+sudo -u postgres /usr/pgsql-19/bin/vacuumdb --all --analyze-in-stages --missing-stats-only --jobs=4
 psql -h 10.10.1.11 -U postgres -c "SELECT version();"`,
       },
     ],
@@ -751,15 +741,15 @@ psql -h 10.10.1.11 -U postgres -c "SELECT version();"`,
 
   mod09: {
     kind: 'howto',
-    headline: 'From Install to Production: PgBouncer Pooling (10.10.2.20 → 10.10.1.25:6432 → 10.10.1.11:5432)',
+    headline: 'From RHEL 9 Repo to Production: PgBouncer Pooling (10.10.2.20 → 10.10.1.25:6432 → 10.10.1.11:5432)',
     summary:
-      'Complete real-world PgBouncer installation from PGDG repo, SCRAM userlist export from Primary (10.10.1.11), pgbouncer.ini setup on Pooler Host (10.10.1.25), testing from App Server (10.10.2.20), and zero-downtime PAUSE/RESUME.',
+      'Complete RHEL / Rocky Linux 9 PgBouncer installation from PGDG EL-9 repo, SCRAM userlist export from Primary (10.10.1.11), pgbouncer.ini setup on Pooler Host (10.10.1.25), firewalld port 6432, testing from App Server (10.10.2.20), and zero-downtime PAUSE/RESUME.',
     topology: [
-      { role: 'App Server', ip: '10.10.2.20', detail: '1,500 app connections -> 10.10.1.25:6432' },
-      { role: 'PgBouncer Host', ip: '10.10.1.25', detail: 'Listens :6432 · Transaction Mode (40 slots)' },
-      { role: 'Primary DB', ip: '10.10.1.11', detail: 'PostgreSQL 19 :5432 · only 40 backends!' },
+      { role: 'App Server (RHEL 9)', ip: '10.10.2.20', detail: '1,500 app connections -> 10.10.1.25:6432' },
+      { role: 'PgBouncer Host (RHEL 9)', ip: '10.10.1.25', detail: 'Listens :6432 · Transaction Mode (40 slots)' },
+      { role: 'Primary DB (RHEL 9)', ip: '10.10.1.11', detail: 'postgresql-19 :5432 · only 40 backends!' },
     ],
-    prodConfigLabel: '/etc/pgbouncer/pgbouncer.ini (on 10.10.1.25)',
+    prodConfigLabel: '/etc/pgbouncer/pgbouncer.ini (on RHEL 9 Host 10.10.1.25)',
     prodConfigBlock: `[databases]
 app_db = host=10.10.1.11 port=5432 dbname=app_db
 
@@ -799,32 +789,29 @@ admin_users = postgres`,
     steps: [
       {
         step: 1,
-        where: 'PgBouncer Host (10.10.1.25 · Shell)',
-        title: 'Add PGDG repository and install PgBouncer',
-        why: 'PGDG ships up-to-date PgBouncer (1.21+) with max_prepared_statements support.',
-        command: `sudo apt-get update && sudo apt-get install -y curl ca-certificates gnupg lsb-release
-sudo install -d /usr/share/postgresql-common/pgdg
-sudo curl -o /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc --fail \\
-  https://www.postgresql.org/media/keys/ACCC4CF8.asc
-echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt $(lsb_release -cs)-pgdg main" \\
-  | sudo tee /etc/apt/sources.list.d/pgdg.list
-sudo apt-get update && sudo apt-get install -y pgbouncer postgresql-client-19`,
+        where: 'PgBouncer Host (10.10.1.25 · RHEL 9 Shell)',
+        title: 'Install PGDG EL-9 repo, PgBouncer, and PostgreSQL 19 client tools',
+        why: 'PGDG EL-9 ships modern PgBouncer (1.21+) with max_prepared_statements support.',
+        command: `sudo dnf install -y https://download.postgresql.org/pub/repos/yum/reporpms/EL-9-x86_64/pgdg-redhat-repo-latest.noarch.rpm
+sudo dnf -qy module disable postgresql
+sudo dnf install -y pgbouncer postgresql19
+sudo firewall-cmd --add-port=6432/tcp --permanent && sudo firewall-cmd --reload`,
       },
       {
         step: 2,
         where: 'PgBouncer Host (10.10.1.25) ← Primary (10.10.1.11)',
         title: 'Export SCRAM verifiers from 10.10.1.11 into /etc/pgbouncer/userlist.txt',
-        why: 'Allows PgBouncer to verify SCRAM logins on behalf of 10.10.1.11.',
+        why: 'On RHEL PGDG RPMs, the pgbouncer service runs as user pgbouncer, so give pgbouncer ownership.',
         command: `psql -h 10.10.1.11 -U postgres -Atc \\
   "SELECT '\"' || rolname || '\" \"' || rolpassword || '\"' FROM pg_authid WHERE rolcanlogin;" \\
   | sudo tee /etc/pgbouncer/userlist.txt
-sudo chown postgres:postgres /etc/pgbouncer/userlist.txt
+sudo chown pgbouncer:pgbouncer /etc/pgbouncer/userlist.txt
 sudo chmod 640 /etc/pgbouncer/userlist.txt`,
       },
       {
         step: 3,
         where: 'PgBouncer Host (10.10.1.25 · /etc/pgbouncer/pgbouncer.ini)',
-        title: 'Configure pgbouncer.ini pointing to 10.10.1.11:5432 and start service',
+        title: 'Configure pgbouncer.ini pointing to 10.10.1.11:5432 and start pgbouncer',
         why: 'Caps PostgreSQL backends at 40 while serving up to 5,000 clients.',
         command: `sudo tee /etc/pgbouncer/pgbouncer.ini > /dev/null <<'EOF'
 [databases]
@@ -867,11 +854,11 @@ psql -h 10.10.1.25 -p 6432 -U postgres pgbouncer -c "RESUME app_db;"`,
 
   mod10: {
     kind: 'howto',
-    headline: 'From Packages to Failover: 3-Node Patroni + etcd + HAProxy (10.10.1.5 → .11/.12/.13)',
+    headline: 'From RHEL 9 Packages to Failover: Patroni + etcd + HAProxy (10.10.1.5 → .11/.12/.13)',
     summary:
-      'End-to-end production HA setup: install etcd, PostgreSQL 19, Patroni, and HAProxy across a 3-node cluster (10.10.1.11–.13) + HAProxy VIP (10.10.1.5), configure /etc/patroni/patroni.yml, wire /primary & /replica routing, and run a live switchover test.',
+      'Official RHEL / Rocky Linux 9 HA setup: install EPEL + PGDG EL-9 + pgdg-rhel9-extras, PostgreSQL 19, Patroni (patroni + patroni-etcd), etcd, and HAProxy across a 3-node cluster (10.10.1.11–.13) + HAProxy VIP (10.10.1.5), configure /etc/patroni/patroni.yml, wire SELinux + /primary & /replica routing, and run a live switchover test.',
     topology: [
-      { role: 'HAProxy Router', ip: '10.10.1.5', detail: ':5000 (Primary RW) · :5001 (Standby RO)' },
+      { role: 'HAProxy Router (RHEL 9)', ip: '10.10.1.5', detail: ':5000 (Primary RW) · :5001 (Standby RO)' },
       { role: 'Node 1 (pg1 + etcd1)', ip: '10.10.1.11', detail: 'Initial Leader · PG 19 :5432 · API :8008' },
       { role: 'Node 2 (pg2 + etcd2)', ip: '10.10.1.12', detail: 'Standby Replica · PG 19 :5432 · API :8008' },
       { role: 'Node 3 (pg3 + etcd3)', ip: '10.10.1.13', detail: 'Standby Replica · PG 19 :5432 · API :8008' },
@@ -896,7 +883,7 @@ bootstrap:
       parameters:
         wal_level: replica
         archive_mode: on
-        archive_command: 'cp %p /var/lib/postgresql/19/wal_archive/%f'`,
+        archive_command: 'cp %p /var/lib/pgsql/19/wal_archive/%f'`,
     whatToEnable: [
       {
         setting: '3-node etcd quorum (10.10.1.11/.12/.13)',
@@ -911,28 +898,37 @@ bootstrap:
         command: 'patronictl -c /etc/patroni/patroni.yml show-config',
       },
       {
-        setting: 'HAProxy GET /primary (:5000) & GET /replica (:5001)',
-        recommended: '2s health check interval',
-        impact: 'Routes app connections automatically to whichever node is currently leader.',
-        command: 'curl -s -o /dev/null -w "%{http_code}\\n" http://10.10.1.11:8008/primary',
+        setting: 'HAProxy GET /primary (:5000) & SELinux bool',
+        recommended: 'setsebool -P haproxy_connect_any 1',
+        impact: 'Allows HAProxy on RHEL 9 to poll Patroni :8008 and forward traffic to :5432.',
+        command: 'sudo setsebool -P haproxy_connect_any 1',
       },
     ],
     steps: [
       {
         step: 1,
-        where: 'All 3 DB Nodes (10.10.1.11, .12, .13 · Shell)',
-        title: 'Install PGDG repo, PostgreSQL 19, Patroni, and etcd',
-        why: 'Patroni manages PostgreSQL directly, so disable the default systemd postgresql unit.',
-        command: `sudo apt-get update && sudo apt-get install -y postgresql-19 patroni etcd-server etcd-client
-sudo systemctl disable --now postgresql`,
+        where: 'All 3 RHEL 9 DB Nodes (10.10.1.11, .12, .13 · Shell)',
+        title: 'Install EPEL, PGDG EL-9 + pgdg-rhel9-extras, PostgreSQL 19, Patroni, and etcd',
+        why: 'Official Patroni RHEL 9 setup uses EPEL + PGDG extras for etcd/patroni-etcd; Patroni manages postgres directly so keep postgresql-19 unit disabled.',
+        command: `sudo dnf install -y https://dl.fedoraproject.org/pub/epel/epel-release-latest-9.noarch.rpm
+sudo dnf install -y https://download.postgresql.org/pub/repos/yum/reporpms/EL-9-x86_64/pgdg-redhat-repo-latest.noarch.rpm
+sudo dnf -qy module disable postgresql
+sudo dnf install -y 'dnf-command(config-manager)'
+sudo dnf config-manager --enable pgdg-rhel9-extras
+sudo dnf install -y postgresql19-server postgresql19-contrib patroni patroni-etcd etcd
+
+sudo systemctl disable --now postgresql-19 2>/dev/null || true
+sudo systemctl enable --now etcd
+sudo firewall-cmd --add-port={5432,8008,2379,2380}/tcp --permanent && sudo firewall-cmd --reload`,
       },
       {
         step: 2,
         where: 'Node 1 (10.10.1.11) then Nodes 2 & 3 (.12, .13)',
         title: 'Write /etc/patroni/patroni.yml and start Patroni cluster',
         why: 'Change name & IP to pg2/10.10.1.12 and pg3/10.10.1.13 on the other two nodes.',
-        command: `sudo mkdir -p /etc/patroni /var/lib/postgresql/19/wal_archive
-sudo chown -R postgres:postgres /var/lib/postgresql/19/wal_archive
+        command: `sudo mkdir -p /etc/patroni /var/lib/pgsql/19/patroni /var/lib/pgsql/19/wal_archive
+sudo chown -R postgres:postgres /var/lib/pgsql/19
+
 sudo tee /etc/patroni/patroni.yml > /dev/null <<'EOF'
 scope: pg19-prod
 name: pg1
@@ -951,18 +947,21 @@ bootstrap:
 postgresql:
   listen: 0.0.0.0:5432
   connect_address: 10.10.1.11:5432
-  data_dir: /var/lib/postgresql/19/patroni
-  bin_dir: /usr/lib/postgresql/19/bin
+  data_dir: /var/lib/pgsql/19/patroni
+  bin_dir: /usr/pgsql-19/bin
 EOF
 sudo systemctl enable --now patroni
 patronictl -c /etc/patroni/patroni.yml list`,
       },
       {
         step: 3,
-        where: 'HAProxy Server (10.10.1.5 · Shell & Config)',
-        title: 'Install HAProxy and configure /primary (:5000) & /replica (:5001)',
-        why: 'Apps always connect to 10.10.1.5:5000 regardless of which DB node is leader.',
-        command: `sudo apt-get update && sudo apt-get install -y haproxy
+        where: 'HAProxy Server (10.10.1.5 · RHEL 9 Shell & SELinux)',
+        title: 'Install HAProxy, allow SELinux proxy connect, and configure :5000 / :5001',
+        why: 'On RHEL 9 SELinux blocks HAProxy from checking non-HTTP ports unless haproxy_connect_any is enabled.',
+        command: `sudo dnf install -y haproxy
+sudo setsebool -P haproxy_connect_any 1
+sudo firewall-cmd --add-port={5000,5001}/tcp --permanent && sudo firewall-cmd --reload
+
 sudo tee -a /etc/haproxy/haproxy.cfg > /dev/null <<'EOF'
 listen pg_read_write
     bind *:5000
@@ -998,15 +997,15 @@ psql -h 10.10.1.5 -p 5000 -U postgres -c "SELECT inet_server_addr();"`,
 
   mod11: {
     kind: 'howto',
-    headline: 'From Repo to PITR Restore: Production (10.10.1.11) ↔ Backup Server (10.10.1.50)',
+    headline: 'From RHEL 9 Repo to PITR Restore: Production (10.10.1.11) ↔ Backup Server (10.10.1.50)',
     summary:
-      'Complete real-world pgBackRest setup from PGDG repo installation on both Production DB (10.10.1.11) and Backup Repository Server (10.10.1.50), SSH trust, enabling archive_mode in postgresql.conf, running Full/Diff backups, and recovering from an accidental DROP TABLE on Recovery Host (10.10.1.51).',
+      'Complete RHEL / Rocky Linux 9 pgBackRest runbook from EPEL + PGDG EL-9 installation on Production DB (10.10.1.11) and Backup Repository Server (10.10.1.50), SSH trust, enabling archive_mode in /var/lib/pgsql/19/data/postgresql.conf, running Full/Diff backups, and recovering from an accidental DROP TABLE on Recovery Host (10.10.1.51).',
     topology: [
-      { role: 'Production DB', ip: '10.10.1.11', detail: 'PG 19 · archive_mode = on -> 10.10.1.50' },
-      { role: 'Backup Repository', ip: '10.10.1.50', detail: '/var/lib/pgbackrest (zstd Full/Diff + WAL)' },
-      { role: 'Recovery / Drill Host', ip: '10.10.1.51', detail: 'Target for PITR --target-time restore' },
+      { role: 'Production DB (RHEL 9)', ip: '10.10.1.11', detail: 'PG 19 · archive_mode = on -> 10.10.1.50' },
+      { role: 'Backup Repository (RHEL 9)', ip: '10.10.1.50', detail: '/var/lib/pgbackrest (zstd Full/Diff + WAL)' },
+      { role: 'Recovery / Drill Host (RHEL 9)', ip: '10.10.1.51', detail: 'Target for PITR --target-time restore' },
     ],
-    prodConfigLabel: 'Production /etc/postgresql/19/main/postgresql.conf (10.10.1.11)',
+    prodConfigLabel: 'Production /var/lib/pgsql/19/data/postgresql.conf (10.10.1.11)',
     prodConfigBlock: `wal_level = 'replica'
 archive_mode = on
 archive_command = 'pgbackrest --stanza=prod archive-push %p'
@@ -1035,21 +1034,21 @@ max_wal_senders = 5`,
     steps: [
       {
         step: 1,
-        where: 'Production (10.10.1.11) & Backup Server (10.10.1.50 · Shell)',
-        title: 'Install PGDG repo + pgBackRest on both servers & set up SSH key',
-        why: 'Production pushes WAL over SSH to 10.10.1.50, and 10.10.1.50 pulls base backups without passwords.',
+        where: 'Production (10.10.1.11) & Backup Server (10.10.1.50 · RHEL 9 Shell)',
+        title: 'Install EPEL + PGDG EL-9 repo + pgBackRest on both servers & configure SSH keys',
+        why: 'Official RHEL 9 pgBackRest packages depend on EPEL and PGDG.',
         command: `# Run on BOTH 10.10.1.11 and 10.10.1.50:
-sudo apt-get update && sudo apt-get install -y curl ca-certificates gnupg lsb-release
-sudo install -d /usr/share/postgresql-common/pgdg
-sudo curl -o /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc --fail \\
-  https://www.postgresql.org/media/keys/ACCC4CF8.asc
-echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt $(lsb_release -cs)-pgdg main" \\
-  | sudo tee /etc/apt/sources.list.d/pgdg.list
-sudo apt-get update && sudo apt-get install -y pgbackrest
+sudo dnf install -y https://dl.fedoraproject.org/pub/epel/epel-release-latest-9.noarch.rpm
+sudo dnf install -y https://download.postgresql.org/pub/repos/yum/reporpms/EL-9-x86_64/pgdg-redhat-repo-latest.noarch.rpm
+sudo dnf -qy module disable postgresql
+sudo dnf install -y pgbackrest
 
-# Passwordless SSH between postgres users (run on 10.10.1.11 and 10.10.1.50):
+sudo mkdir -p /var/lib/pgbackrest /var/log/pgbackrest /var/spool/pgbackrest
+sudo chown -R postgres:postgres /var/lib/pgbackrest /var/log/pgbackrest /var/spool/pgbackrest
+
+# Passwordless SSH between postgres@10.10.1.11 and postgres@10.10.1.50:
 sudo -u postgres ssh-keygen -t ed25519 -N ""
-# Copy ~/.ssh/id_ed25519.pub between postgres@10.10.1.11 and pgbackrest@10.10.1.50`,
+# Append id_ed25519.pub to ~postgres/.ssh/authorized_keys on the peer host`,
       },
       {
         step: 2,
@@ -1060,14 +1059,14 @@ sudo -u postgres ssh-keygen -t ed25519 -N ""
 sudo tee /etc/pgbackrest.conf > /dev/null <<'EOF'
 [global]
 repo1-host=10.10.1.50
-repo1-host-user=pgbackrest
+repo1-host-user=postgres
 process-max=4
 compress-type=zst
 archive-async=y
 spool-path=/var/spool/pgbackrest
 
 [prod]
-pg1-path=/var/lib/postgresql/19/main
+pg1-path=/var/lib/pgsql/19/data
 EOF
 
 # On Backup Server (10.10.1.50) -> /etc/pgbackrest.conf:
@@ -1082,46 +1081,46 @@ compress-type=zst
 [prod]
 pg1-host=10.10.1.11
 pg1-host-user=postgres
-pg1-path=/var/lib/postgresql/19/main
-EOF`,
+pg1-path=/var/lib/pgsql/19/data
+EOF
+sudo chown postgres:postgres /etc/pgbackrest.conf && sudo chmod 640 /etc/pgbackrest.conf`,
       },
       {
         step: 3,
         where: 'Production DB (10.10.1.11 · Config & Restart)',
         title: 'Enable archive_mode & pgbackrest archive_command in postgresql.conf',
-        why: 'archive_mode = on requires one PostgreSQL restart to activate.',
-        command: `sudo mkdir -p /var/spool/pgbackrest && sudo chown postgres:postgres /var/spool/pgbackrest
-sudo -u postgres psql -c "ALTER SYSTEM SET wal_level = 'replica';"
+        why: 'archive_mode = on requires one restart of postgresql-19 to activate.',
+        command: `sudo -u postgres psql -c "ALTER SYSTEM SET wal_level = 'replica';"
 sudo -u postgres psql -c "ALTER SYSTEM SET archive_mode = on;"
 sudo -u postgres psql -c "ALTER SYSTEM SET archive_command = 'pgbackrest --stanza=prod archive-push %p';"
 sudo -u postgres psql -c "ALTER SYSTEM SET archive_timeout = '300s';"
-sudo systemctl restart postgresql`,
+sudo systemctl restart postgresql-19`,
       },
       {
         step: 4,
         where: 'Backup Server (10.10.1.50 · Initialize & Backup)',
         title: 'Create stanza, verify WAL archive check, and run Full + Diff backups',
         why: 'stanza-create registers the cluster; check proves WAL arrives cleanly on 10.10.1.50.',
-        command: `sudo -u pgbackrest pgbackrest --stanza=prod stanza-create
-sudo -u pgbackrest pgbackrest --stanza=prod check
-sudo -u pgbackrest pgbackrest --stanza=prod --type=full backup
+        command: `sudo -u postgres pgbackrest --stanza=prod stanza-create
+sudo -u postgres pgbackrest --stanza=prod check
+sudo -u postgres pgbackrest --stanza=prod --type=full backup
 # Next day differential backup:
-sudo -u pgbackrest pgbackrest --stanza=prod --type=diff backup
-sudo -u pgbackrest pgbackrest --stanza=prod info`,
+sudo -u postgres pgbackrest --stanza=prod --type=diff backup
+sudo -u postgres pgbackrest --stanza=prod info`,
       },
       {
         step: 5,
         where: 'Recovery Host (10.10.1.51 · Real-World PITR Disaster Drill)',
         title: 'Recover from accidental DROP TABLE at 14:22:10 UTC by restoring to 14:22:09 UTC',
-        why: 'Restores base backup from 10.10.1.50 and replays WAL up to 1 second before the mistake.',
-        command: `sudo systemctl stop postgresql
-sudo rm -rf /var/lib/postgresql/19/main/*
+        why: '--target-action=promote brings the recovered database online read-write.',
+        command: `sudo systemctl stop postgresql-19
+sudo rm -rf /var/lib/pgsql/19/data/*
 sudo -u postgres pgbackrest --stanza=prod \\
   --type=time \\
   --target="2026-12-16 14:22:09+00" \\
   --target-action=promote \\
   --process-max=4 restore
-sudo systemctl start postgresql
+sudo systemctl start postgresql-19
 psql -U postgres -c "SELECT pg_is_in_recovery(), count(*) FROM orders;"`,
       },
     ],
@@ -1129,14 +1128,14 @@ psql -U postgres -c "SELECT pg_is_in_recovery(), count(*) FROM orders;"`,
 
   mod12: {
     kind: 'howto',
-    headline: 'From Install to Triage: Prometheus Monitoring, Debezium CDC & pgvector (10.10.1.11 ↔ 10.10.1.60)',
+    headline: 'From RHEL 9 Repo to Triage: Prometheus Monitoring, Debezium CDC & pgvector (10.10.1.11 ↔ 10.10.1.60)',
     summary:
-      'Step-by-step setup to install pgvector + pg_stat_statements on Production (10.10.1.11), enable wait-event/IO timing, deploy postgres_exporter + Prometheus on Monitoring Host (10.10.1.60), and run live CDC + incident triage queries.',
+      'Step-by-step RHEL / Rocky Linux 9 setup to install pgvector_19 + pg_stat_statements on Production (10.10.1.11), enable wait-event/IO timing, deploy postgres_exporter via Podman on Monitoring Host (10.10.1.60), and run live CDC + incident triage queries.',
     topology: [
-      { role: 'Production DB', ip: '10.10.1.11', detail: 'PG 19 · pg_stat_* + pgvector + CDC pub' },
-      { role: 'Monitoring & CDC Host', ip: '10.10.1.60', detail: 'postgres_exporter :9187 · Prometheus :9090 · Kafka :8083' },
+      { role: 'Production DB (RHEL 9)', ip: '10.10.1.11', detail: 'postgresql-19 · pg_stat_* + pgvector_19 + CDC pub' },
+      { role: 'Monitoring & CDC Host (RHEL 9)', ip: '10.10.1.60', detail: 'postgres_exporter :9187 · Prometheus :9090 · Kafka :8083' },
     ],
-    prodConfigLabel: '/etc/postgresql/19/main/postgresql.conf (10.10.1.11)',
+    prodConfigLabel: '/var/lib/pgsql/19/data/postgresql.conf (10.10.1.11)',
     prodConfigBlock: `shared_preload_libraries = 'pg_stat_statements'
 track_io_timing = on                    # exact I/O ms in pg_stat_io & EXPLAIN (IO)
 log_min_duration_statement = '500ms'
@@ -1155,7 +1154,7 @@ log_lock_waits = on`,
         command: 'GRANT pg_monitor TO pg_exporter;',
       },
       {
-        setting: 'pgvector HNSW index',
+        setting: 'pgvector_19 HNSW index',
         recommended: 'm=16, ef_construction=64',
         impact: 'Delivers sub-10ms AI vector similarity search directly inside PostgreSQL.',
         command: 'CREATE INDEX CONCURRENTLY ON docs USING hnsw (embedding vector_cosine_ops) WITH (m = 16, ef_construction = 64);',
@@ -1164,34 +1163,37 @@ log_lock_waits = on`,
     steps: [
       {
         step: 1,
-        where: 'Production DB (10.10.1.11 · Shell & psql)',
-        title: 'Install pgvector from PGDG repo and enable core telemetry views',
-        why: 'Installs PG 19 pgvector package and activates I/O timing + slow query tracking.',
-        command: `sudo apt-get update && sudo apt-get install -y postgresql-19-pgvector
+        where: 'Production DB (10.10.1.11 · RHEL 9 Shell & psql)',
+        title: 'Install pgvector_19 from PGDG EL-9 repo and enable core telemetry views',
+        why: 'On RHEL 9 PGDG, the pgvector package for PG 19 is pgvector_19.',
+        command: `sudo dnf install -y pgvector_19
 sudo -u postgres psql -c "ALTER SYSTEM SET shared_preload_libraries = 'pg_stat_statements';"
 sudo -u postgres psql -c "ALTER SYSTEM SET track_io_timing = on;"
 sudo -u postgres psql -c "ALTER SYSTEM SET log_min_duration_statement = '500ms';"
-sudo systemctl restart postgresql
+sudo systemctl restart postgresql-19
 sudo -u postgres psql -c "CREATE EXTENSION IF NOT EXISTS pg_stat_statements; CREATE EXTENSION IF NOT EXISTS vector;"`,
       },
       {
         step: 2,
-        where: 'Production DB (10.10.1.11 · psql)',
+        where: 'Production DB (10.10.1.11 · psql & pg_hba.conf)',
         title: 'Create least-privilege pg_exporter monitoring role',
         why: 'Allows 10.10.1.60 to scrape pg_stat_* safely without superuser access.',
-        command: `CREATE USER pg_exporter WITH PASSWORD 'ExporterStrongPass!';
-GRANT pg_monitor TO pg_exporter;
--- Add to pg_hba.conf on 10.10.1.11:
--- hostssl postgres pg_exporter 10.10.1.60/32 scram-sha-256`,
+        command: `sudo -u postgres psql -c "CREATE USER pg_exporter WITH PASSWORD 'ExporterStrongPass!';"
+sudo -u postgres psql -c "GRANT pg_monitor TO pg_exporter;"
+echo "hostssl postgres pg_exporter 10.10.1.60/32 scram-sha-256" | sudo tee -a /var/lib/pgsql/19/data/pg_hba.conf
+sudo -u postgres psql -c "SELECT pg_reload_conf();"`,
       },
       {
         step: 3,
-        where: 'Monitoring Host (10.10.1.60 · Shell)',
-        title: 'Start postgres_exporter targeting 10.10.1.11 and verify metrics endpoint',
-        why: 'Exposes PostgreSQL 19 metrics on 10.10.1.60:9187/metrics for Prometheus & Grafana.',
-        command: `docker run -d --name pg_exporter --restart=unless-stopped -p 9187:9187 \\
+        where: 'Monitoring Host (10.10.1.60 · RHEL 9 Podman)',
+        title: 'Start postgres_exporter via Podman targeting 10.10.1.11 and verify metrics',
+        why: 'RHEL 9 includes Podman natively; exposes metrics on 10.10.1.60:9187/metrics for Prometheus.',
+        command: `sudo dnf install -y podman
+sudo firewall-cmd --add-port=9187/tcp --permanent && sudo firewall-cmd --reload
+
+podman run -d --name pg_exporter --restart=always -p 9187:9187 \\
   -e DATA_SOURCE_NAME="postgresql://pg_exporter:ExporterStrongPass!@10.10.1.11:5432/postgres?sslmode=require" \\
-  prometheuscommunity/postgres-exporter
+  quay.io/prometheuscommunity/postgres-exporter
 
 curl -s http://10.10.1.60:9187/metrics | head -n 20`,
       },

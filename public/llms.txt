@@ -1,9 +1,9 @@
 # Postgres Pilot
 
-> Free, interactive, animated PostgreSQL 19 DBA training. 12 modules × 6 animated steps (72 total) take a learner from junior to senior DBA. Every step pairs an animated architecture diagram with an explanation, copyable psql/CLI commands, simulated terminal output, production tips, pitfalls and key parameters. PostgreSQL 19 features are marked "PG 19 NEW" with a note on what changed versus PG 16–18.
+> Free, interactive, animated PostgreSQL 19 DBA training. 12 modules × 6 animated steps (72 total) take a learner from junior to senior DBA. Every step pairs an animated architecture diagram and step-by-step process flowchart with plain-English explanations, copyable psql/RHEL 9 CLI commands, ready-to-paste setup runbooks, an interactive RAM & parameter sizing calculator, downloadable practice labs, simulated terminal output, production tips, pitfalls and key parameters. PostgreSQL 19 features are marked "PG 19 NEW" with a note on what changed versus PG 16–18.
 
 Site: https://postgrespilot.tech/
-Deep links use hash routes: `https://postgrespilot.tech/#/<module-slug>/<step 1-6>`.
+Deep links support both clean paths (`https://postgrespilot.tech/<module-slug>/<step 1-6>`) and hash routes (`https://postgrespilot.tech/#/<module-slug>/<step 1-6>?view=...&tab=...`).
 Terminal output is simulated for teaching; verify PostgreSQL 19 syntax and defaults against the official release documentation before production use.
 
 ## Part I — PostgreSQL 19 internals

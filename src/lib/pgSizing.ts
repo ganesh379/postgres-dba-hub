@@ -150,7 +150,7 @@ export function renderSizingConfig(res: SizingResult, input: SizingInput, format
   }
 
   return [
-    `# /etc/postgresql/19/main/conf.d/99-production-tuning.conf`,
+    `# /var/lib/pgsql/19/data/postgresql.conf (RHEL / Rocky / AlmaLinux 9)`,
     `# Server: ${input.ramGb} GB RAM | ${input.vcpu} vCPU | ${input.storage.toUpperCase()} | ${input.workload.toUpperCase()} | ${input.appConnections} app connections`,
     ``,
     `# --- Connections & Memory ---`,

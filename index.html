@@ -3,17 +3,27 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <title>Postgres Pilot</title>
-    <meta name="description" content="Free, interactive PostgreSQL 19 DBA training: 12 modules and 72 animated steps covering internals, MVCC, WAL, replication, Patroni HA, pgBackRest, PgBouncer and observability — junior to senior DBA." />
-    <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1" />
+    <title>Postgres Pilot — PostgreSQL 19 DBA Visual Academy, RHEL Runbooks &amp; Tuning</title>
+    <meta
+      name="description"
+      content="Free, interactive PostgreSQL 19 DBA training: 12 modules and 72 animated steps covering internals, MVCC, REPACK, WAL, replication, Patroni HA, pgBackRest PITR, PgBouncer, RHEL/Rocky Linux setup runbooks, and RAM sizing calculator."
+    />
+    <meta
+      name="keywords"
+      content="PostgreSQL 19, Postgres Pilot, PostgreSQL DBA training, PostgreSQL architecture diagram, RHEL PostgreSQL 19 install, Rocky Linux PostgreSQL, PG 19 REPACK, PostgreSQL streaming replication, Patroni etcd HAProxy, pgBackRest PITR, PgBouncer transaction pooling, PostgreSQL RAM calculator, pg_plan_advice, EXPLAIN IO, pgvector"
+    />
+    <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" />
+    <meta name="googlebot" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" />
     <meta name="google-site-verification" content="mfGvupXKL-TdUp1wquTXg6Yd9eghYtWaqTJQU2lbhew" />
-    <meta name="author" content="Postgres Pilot" />
+    <meta name="author" content="Ganesh P T (Postgres Pilot)" />
     <meta name="application-name" content="Postgres Pilot" />
     <meta name="apple-mobile-web-app-title" content="Postgres Pilot" />
     <meta name="color-scheme" content="dark light" />
     <meta name="theme-color" content="#0B0F19" media="(prefers-color-scheme: dark)" />
     <meta name="theme-color" content="#F8FAFC" media="(prefers-color-scheme: light)" />
     <link rel="canonical" href="https://postgrespilot.tech/" />
+    <link rel="alternate" hreflang="en" href="https://postgrespilot.tech/" />
+    <link rel="alternate" hreflang="x-default" href="https://postgrespilot.tech/" />
 
     <!-- Icons & PWA manifest -->
     <link rel="icon" href="/favicon.ico" sizes="48x48" />
@@ -26,23 +36,29 @@
     <meta property="og:site_name" content="Postgres Pilot" />
     <meta property="og:locale" content="en_US" />
     <meta property="og:url" content="https://postgrespilot.tech/" />
-    <meta property="og:title" content="Postgres Pilot" />
-    <meta property="og:description" content="Animated PostgreSQL 19 internals, replication, HA, backup & tuning. 12 modules · 72 interactive steps · junior to senior DBA." />
+    <meta property="og:title" content="Postgres Pilot — PostgreSQL 19 DBA Visual Academy &amp; RHEL Runbooks" />
+    <meta
+      property="og:description"
+      content="Animated PostgreSQL 19 internals, RHEL/Rocky setup runbooks, RAM calculator, replication, Patroni HA, pgBackRest PITR &amp; tuning across 12 modules and 72 steps."
+    />
     <meta property="og:image" content="https://postgrespilot.tech/og-image.png" />
     <meta property="og:image:secure_url" content="https://postgrespilot.tech/og-image.png" />
     <meta property="og:image:type" content="image/png" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
-    <meta property="og:image:alt" content="Postgres Pilot: PgBouncer, primary and standby replication diagram" />
+    <meta property="og:image:alt" content="Postgres Pilot: PgBouncer, primary and standby replication architecture diagram" />
 
     <!-- X / Twitter -->
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" content="Postgres Pilot" />
-    <meta name="twitter:description" content="Animated PostgreSQL 19 internals, replication, HA, backup & tuning. 12 modules · 72 interactive steps." />
+    <meta name="twitter:title" content="Postgres Pilot — PostgreSQL 19 DBA Visual Academy" />
+    <meta
+      name="twitter:description"
+      content="Animated PostgreSQL 19 internals, RHEL/Rocky setup runbooks, RAM calculator, replication, Patroni HA &amp; pgBackRest PITR across 12 modules."
+    />
     <meta name="twitter:image" content="https://postgrespilot.tech/og-image.png" />
-    <meta name="twitter:image:alt" content="Postgres Pilot" />
+    <meta name="twitter:image:alt" content="Postgres Pilot interactive PostgreSQL 19 architecture diagram" />
 
-    <!-- Structured data -->
+    <!-- Structured data for Google Search Rich Results -->
     <script type="application/ld+json">
       {
         "@context": "https://schema.org",
@@ -52,7 +68,8 @@
             "@id": "https://postgrespilot.tech/#website",
             "url": "https://postgrespilot.tech/",
             "name": "Postgres Pilot",
-            "alternateName": "PostgresPilot",
+            "alternateName": ["PostgresPilot", "PG 19 DBA Visual Academy"],
+            "description": "Free, interactive PostgreSQL 19 DBA training with animated diagrams, RHEL/Rocky Linux setup runbooks, RAM sizing calculator, and downloadable practice labs.",
             "inLanguage": "en",
             "publisher": { "@id": "https://postgrespilot.tech/#org" }
           },
@@ -61,18 +78,47 @@
             "@id": "https://postgrespilot.tech/#org",
             "name": "Postgres Pilot",
             "url": "https://postgrespilot.tech/",
+            "sameAs": [
+              "https://www.linkedin.com/in/ptganesh/",
+              "https://github.com/ganesh379/postgres-dba-hub"
+            ],
             "logo": { "@type": "ImageObject", "url": "https://postgrespilot.tech/icon-512.png", "width": 512, "height": 512 }
           },
           {
             "@type": "Course",
             "@id": "https://postgrespilot.tech/#course",
-            "name": "Postgres Pilot — PostgreSQL 19 DBA Course",
+            "name": "Postgres Pilot — PostgreSQL 19 DBA Visual Academy",
             "description": "Interactive, animated PostgreSQL 19 DBA training across 12 modules and 72 steps: server architecture and async I/O, MVCC and REPACK, WAL and checksums, query planning, locking, replication, partitioning, security and upgrades, PgBouncer, Patroni HA, pgBackRest PITR and observability.",
             "url": "https://postgrespilot.tech/",
             "image": "https://postgrespilot.tech/og-image.png",
             "inLanguage": "en",
             "educationalLevel": "Beginner to Advanced",
-            "teaches": ["PostgreSQL 19 administration", "MVCC and VACUUM", "Write-ahead logging", "Streaming and logical replication", "High availability with Patroni", "Backup and point-in-time recovery", "Connection pooling", "Query tuning", "Database observability"],
+            "teaches": [
+              "PostgreSQL 19 administration on RHEL and Rocky Linux",
+              "Memory sizing and PG 19 elastic asynchronous I/O",
+              "MVCC, VACUUM and online REPACK (CONCURRENTLY)",
+              "Write-ahead logging, checkpoints and online checksums",
+              "Query planning, EXPLAIN (BUFFERS, IO) and pg_plan_advice",
+              "Streaming replication, WAIT FOR LSN and zero-restart logical replication",
+              "Automated high availability with Patroni, etcd and HAProxy",
+              "Backup and point-in-time recovery with pgBackRest and WAL-G",
+              "Connection pooling with PgBouncer and Pgpool-II",
+              "PostgreSQL observability, Debezium CDC and pgvector"
+            ],
+            "hasPart": [
+              { "@type": "Syllabus", "name": "Module 01: Server Architecture, Memory & PG 19 Auto-Scaling Async I/O", "url": "https://postgrespilot.tech/server-architecture-memory-aio/1" },
+              { "@type": "Syllabus", "name": "Module 02: Physical Storage, MVCC & PG 19 REPACK (CONCURRENTLY)", "url": "https://postgrespilot.tech/storage-mvcc-repack/1" },
+              { "@type": "Syllabus", "name": "Module 03: Write-Ahead Log (WAL), Checkpoints & Online Checksums", "url": "https://postgrespilot.tech/wal-checkpoints-checksums/1" },
+              { "@type": "Syllabus", "name": "Module 04: Query Planner, Indexing, EXPLAIN (IO) & pg_plan_advice", "url": "https://postgrespilot.tech/planner-indexing-explain-plan-advice/1" },
+              { "@type": "Syllabus", "name": "Module 05: Concurrency, Locks, 64-Bit Multixacts & Isolation Levels", "url": "https://postgrespilot.tech/concurrency-locks-multixacts-isolation/1" },
+              { "@type": "Syllabus", "name": "Module 06: Streaming Replication, WAIT FOR LSN & Zero-Restart Logical Replication", "url": "https://postgrespilot.tech/replication-wait-for-lsn-logical/1" },
+              { "@type": "Syllabus", "name": "Module 07: Declarative Partitioning, postgres_fdw & DDL Internals", "url": "https://postgrespilot.tech/partitioning-fdw-ddl/1" },
+              { "@type": "Syllabus", "name": "Module 08: Security (SCRAM/OAuth/SNI), Backup & pg_upgrade", "url": "https://postgrespilot.tech/security-backup-upgrade/1" },
+              { "@type": "Syllabus", "name": "Module 09: Connection Pooling & Query Routing (PgBouncer & Pgpool-II)", "url": "https://postgrespilot.tech/pgbouncer-pgpool/1" },
+              { "@type": "Syllabus", "name": "Module 10: Automated High Availability & Failover (Patroni + etcd + HAProxy)", "url": "https://postgrespilot.tech/patroni-etcd-haproxy/1" },
+              { "@type": "Syllabus", "name": "Module 11: Enterprise Backup & Point-In-Time Recovery (pgBackRest & WAL-G)", "url": "https://postgrespilot.tech/pgbackrest-walg-pitr/1" },
+              { "@type": "Syllabus", "name": "Module 12: Observability, CDC & Core Extensions (Prometheus/Grafana, PMM, Debezium, pgvector)", "url": "https://postgrespilot.tech/observability-cdc-pgvector/1" }
+            ],
             "isAccessibleForFree": true,
             "provider": { "@id": "https://postgrespilot.tech/#org" },
             "offers": { "@type": "Offer", "category": "Free", "price": 0, "priceCurrency": "USD" },
@@ -81,6 +127,44 @@
               "courseMode": "Online",
               "courseWorkload": "PT12H"
             }
+          },
+          {
+            "@type": "FAQPage",
+            "@id": "https://postgrespilot.tech/#faq",
+            "mainEntity": [
+              {
+                "@type": "Question",
+                "name": "How do you install PostgreSQL 19 on RHEL, Rocky Linux, or AlmaLinux 9?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Install the official PGDG EL-9 repository RPM (pgdg-redhat-repo-latest.noarch.rpm), disable the built-in postgresql module via dnf -qy module disable postgresql, install postgresql19-server and postgresql19-contrib, run /usr/pgsql-19/bin/postgresql-19-setup initdb, and start postgresql-19 via systemd."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "How does PostgreSQL 19 auto-scaling Asynchronous I/O work?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "With io_method = worker, PostgreSQL 19 maintains an elastic I/O worker pool bounded by io_min_workers and io_max_workers. When the AIO submission queue grows during sequential scans or VACUUM, the postmaster starts extra I/O workers and retires idle extras after io_worker_idle_timeout."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "Why is PostgreSQL 19 REPACK (CONCURRENTLY) better than VACUUM FULL?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "VACUUM FULL holds an ACCESS EXCLUSIVE lock for the entire table rewrite, blocking all reads and writes. REPACK (CONCURRENTLY) copies live tuples to a shadow table while replaying concurrent changes via logical decoding, requiring only a brief metadata swap lock at the end."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "What should shared_buffers and work_mem be set to in production?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Start shared_buffers at 25% of total server RAM (for example 8 GB on a 32 GB server) so the OS filesystem cache and per-operation work_mem have ample headroom. Use PgBouncer in transaction mode so work_mem stays safe across high client concurrency."
+                }
+              }
+            ]
           }
         ]
       }
@@ -96,10 +180,10 @@
   <body>
     <div id="root"></div>
     <noscript>
-      <main style="max-width:720px;margin:0 auto;padding:32px 16px;font-family:system-ui,sans-serif;color:#e2e8f0;background:#0b0f19">
-        <h1>Postgres Pilot</h1>
-        <p>Free, interactive PostgreSQL 19 DBA training with animated diagrams, copyable psql commands and production tuning notes. Enable JavaScript to use the interactive academy.</p>
-        <h2>Part I — PostgreSQL 19 internals</h2>
+      <main style="max-width:760px;margin:0 auto;padding:32px 16px;font-family:system-ui,sans-serif;color:#e2e8f0;background:#0b0f19">
+        <h1>Postgres Pilot — PostgreSQL 19 DBA Visual Academy</h1>
+        <p>Free, interactive PostgreSQL 19 DBA training with animated diagrams, step-by-step RHEL / Rocky Linux setup runbooks, a RAM &amp; parameter sizing calculator, copyable psql commands, and downloadable practice labs. Enable JavaScript to use the interactive academy.</p>
+        <h2>Part I — PostgreSQL 19 Internals</h2>
         <ol>
           <li>Server Architecture, Memory &amp; PG 19 Auto-Scaling Async I/O</li>
           <li>Physical Storage, MVCC &amp; PG 19 REPACK (CONCURRENTLY)</li>
@@ -110,7 +194,7 @@
           <li>Declarative Partitioning, postgres_fdw &amp; DDL Internals</li>
           <li>Security (SCRAM/OAuth/SNI), Backup &amp; pg_upgrade</li>
         </ol>
-        <h2>Part II — Production DBA tooling</h2>
+        <h2>Part II — Production DBA Ecosystem (RHEL / Rocky Linux)</h2>
         <ol start="9">
           <li>Connection Pooling &amp; Query Routing (PgBouncer &amp; Pgpool-II)</li>
           <li>Automated High Availability &amp; Failover (Patroni + etcd + HAProxy)</li>

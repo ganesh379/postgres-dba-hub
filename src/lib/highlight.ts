@@ -28,7 +28,7 @@ const BASH_COMMANDS = new Set(
   pg_waldump pg_isready pg_receivewal pg_verifybackup pg_amcheck vacuumdb reindexdb createdb createuser initdb sudo
   systemctl journalctl curl patronictl etcdctl pgbackrest wal-g haproxy pgbouncer pgpool pcp_node_info pcp_attach_node
   echo cat grep tail head ls du df watch export cd mkdir chmod chown openssl kafka-console-consumer kcat promtool
-  pmm-admin docker kubectl jq awk sed ps top iostat vmstat free time ssh rsync aws free numactl`.split(/\s+/),
+  pmm-admin docker podman dnf firewall-cmd setsebool tee ssh-keygen rm cp kubectl jq awk sed ps top iostat vmstat free time ssh rsync aws numactl`.split(/\s+/),
 );
 
 const BOOLS = new Set(['on', 'off', 'true', 'false', 'yes', 'no']);

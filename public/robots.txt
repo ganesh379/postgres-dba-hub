@@ -1,4 +1,4 @@
-# Postgres Pilot — https://postgrespilot.tech
+# Postgres Pilot - https://postgrespilot.tech
 # Static curriculum site: everything is public and crawlable.
 User-agent: *
 Allow: /

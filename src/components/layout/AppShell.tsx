@@ -101,8 +101,8 @@ function loadInitialSplit(): number {
   }
 }
 
-function parseHash(hash: string): { target: NavTarget } | { unknownSlug: string } | null {
-  const m = /^#\/([\w-]+)(?:\/(\d+))?(?:\?(.*))?$/.exec(hash);
+function parseRoute(rawPath: string): { target: NavTarget } | { unknownSlug: string } | null {
+  const m = /^(?:#\/|\/)([\w-]+)(?:\/(\d+))?(?:\?(.*))?$/.exec(rawPath);
   if (!m) return null;
   const slug = m[1]!;
   const mod = findModuleBySlug(slug);
@@ -119,8 +119,18 @@ function parseHash(hash: string): { target: NavTarget } | { unknownSlug: string 
   };
 }
 
+function parseCurrentLocation(): { target: NavTarget } | { unknownSlug: string } | null {
+  if (window.location.hash && window.location.hash !== '#') {
+    return parseRoute(window.location.hash);
+  }
+  if (window.location.pathname && window.location.pathname !== '/') {
+    return parseRoute(`${window.location.pathname}${window.location.search}`);
+  }
+  return null;
+}
+
 function initialState(lastModuleId: string | null, lastStep: number): { target: NavTarget; unknownSlug: string | null } {
-  const parsed = parseHash(window.location.hash);
+  const parsed = parseCurrentLocation();
   if (parsed && 'target' in parsed) return { target: parsed.target, unknownSlug: null };
   const fallback = curriculum.find((x) => x.id === lastModuleId) ?? curriculum[0]!;
   return {
@@ -427,7 +437,7 @@ export function AppShell() {
   const mobileMainRef = useRef<HTMLElement>(null);
   const fromHistoryRef = useRef(false);
   const hasMountedRef = useRef(false);
-  const keepLandingTitleRef = useRef(window.location.hash === '');
+  const keepLandingTitleRef = useRef(window.location.hash === '' && window.location.pathname === '/');
 
   useEffect(() => {
     try {
@@ -467,7 +477,7 @@ export function AppShell() {
   const { step, goTo, setPlaying, isPlaying } = controller;
   const current = module.steps[step]!;
 
-  // Sync URL hash (including ?view=...&tab=...), document title, and progress.
+  // Sync URL hash (including ?view=...&tab=...), SEO meta tags, canonical URL, and progress.
   useEffect(() => {
     markVisited(module.id, step);
     const hash = buildHash(module.slug, step, stageView, inspectorTab);
@@ -480,13 +490,23 @@ export function AppShell() {
     }
     hasMountedRef.current = true;
     fromHistoryRef.current = false;
-    // A visit to the bare homepage keeps index.html's SEO title until the learner first navigates.
+    // A visit to the bare homepage keeps index.html's SEO title/meta until the learner first navigates.
     if (keepLandingTitleRef.current) {
       keepLandingTitleRef.current = false;
     } else {
-      document.title = `M${String(module.number).padStart(2, '0')}·S${step + 1} ${current.title} — Postgres Pilot`;
+      const pageTitle = `M${String(module.number).padStart(2, '0')}·S${step + 1} ${current.title} — Postgres Pilot`;
+      const pageDesc = `${module.title}: ${current.summary.slice(0, 155)}…`;
+      const canonicalUrl = `https://postgrespilot.tech/${module.slug}/${step + 1}`;
+      document.title = pageTitle;
+      document.querySelector('meta[name="description"]')?.setAttribute('content', pageDesc);
+      document.querySelector('meta[property="og:title"]')?.setAttribute('content', pageTitle);
+      document.querySelector('meta[property="og:description"]')?.setAttribute('content', pageDesc);
+      document.querySelector('meta[property="og:url"]')?.setAttribute('content', canonicalUrl);
+      document.querySelector('meta[name="twitter:title"]')?.setAttribute('content', pageTitle);
+      document.querySelector('meta[name="twitter:description"]')?.setAttribute('content', pageDesc);
+      document.querySelector('link[rel="canonical"]')?.setAttribute('href', canonicalUrl);
     }
-  }, [module, step, stageView, inspectorTab, current.title, markVisited, isPlaying]);
+  }, [module, step, stageView, inspectorTab, current.title, current.summary, markVisited, isPlaying]);
 
   useEffect(() => {
     desktopInspectorRef.current?.scrollTo({ top: 0 });
@@ -496,7 +516,7 @@ export function AppShell() {
   // Keep browser Back/Forward and manual hash edits (including ?view & ?tab) in sync.
   useEffect(() => {
     const syncFromLocation = () => {
-      const parsed = parseHash(window.location.hash);
+      const parsed = parseCurrentLocation();
       if (!parsed) return;
       if ('unknownSlug' in parsed) {
         setBoot((prev) => ({ ...prev, unknownSlug: parsed.unknownSlug }));
